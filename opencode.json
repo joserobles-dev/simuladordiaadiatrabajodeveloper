@@ -1,0 +1,30 @@
+$json = @'
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama-cap/qwen35",
+  "providers": {
+    "ollama-cap": {
+      "name": "Ollama Cap",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://localhost:11434/v1"
+      },
+      "models": {
+        "qwen35": {
+          "modelID": "qwen3.5:4b",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          }
+        }
+      }
+    }
+  }
+}
+'@
+Set-Content -Path .\opencode.json -Value $json -Encoding UTF8
