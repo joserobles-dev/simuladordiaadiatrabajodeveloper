@@ -1,0 +1,7 @@
+.git
+.env
+app/src/config.local.php
+*.log
+node_modules
+.vscode
+.idea

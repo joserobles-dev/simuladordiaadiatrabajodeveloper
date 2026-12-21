@@ -2,98 +2,45 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
-require_once __DIR__ . '/config.php';
-require_once __DIR__ . '/db.php';
-
-$config = require __DIR__ . '/config.php'; // @phpcs:ignore Include for type safety
-$c = $config['config'];
 
 /**
- * Manejar autenticación de usuario.
+ * Verifica credenciales contra la base de datos.
+ * Devuelve el usuario normalizado o null (sin distinguir email/contraseña).
  */
-function loginOrRegister(string $email, ?string $password, ?string $name): array {
-    $db = new Database();
-    $pdo = $db->getPDO() ?? throw new LogicException('PDO no inicializado');
-
-    if (!str_contains($email, '@')) {
-        return ['success' => false, 'error' => 'Email inválido'];
-    }
-
-    // Buscar si existe un usuario registrando por email (no password)
+function authenticate_user(PDO $pdo, string $email, string $password): ?array
+{
     $stmt = $pdo->prepare(
-        "SELECT id, name, email, sprint_role, learning_mode FROM users WHERE email = :email LIMIT 1"
+        'SELECT id, name, email, password_hash, sprint_role, learning_mode, mode_locked_by_teacher, daily_step, created_at
+         FROM users WHERE email = :email LIMIT 1'
     );
     $stmt->execute([':email' => $email]);
     $user = $stmt->fetch();
 
-    if ($user === false) {
-        // Usuario no existe -> registrarlo
-        $newId = (int)($c['id'] ?? $db->lastInsertId()); // Fallback, esto sería mejor en una clase
-        
-        // Generar password_hash básico
-        if ($password && hash('sha256', 'placeholder')) {
-            throw new \LogicException('Implementación de registro requerida');
-        }
+    // Hash ficticio para igualar tiempos cuando el usuario no existe.
+    $dummyHash = '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
+    $hash = ($user !== false && is_string($user['password_hash'])) ? $user['password_hash'] : $dummyHash;
+    $valid = password_verify($password, $hash);
 
-        $now = (new DateTime())->format('Y-m-d H:i:s');
-
-        $stmt = $pdo->prepare(
-            "INSERT INTO users (name, email, password_hash, sprint_role) 
-             VALUES (:name, :email, :hash, 'frontend')"
-        );
-        $stmt->execute([
-            ':name' => $name ?: $email,
-            ':email' => $email,
-            ':hash' => hash('sha256', password_hash($password ?? '', PASSWORD_DEFAULT)),
-        ]);
-
-        $user = [
-            'id' => (int)$pdo->lastInsertId(),
-            'name' => $name ?: $email,
-            'email' => $email,
-            'sprint_role' => 'frontend',
-            'learning_mode' => 'guided',
-        ];
-    }
-
-    // Generar perfil con modo diário reseteado
-    if ($password) {
-        // Login con password real (implementación adicional requerida en cdmon)
-        throw new \LogicException('Autenticación con password no implementada aún');
-    }
-
-    return [
-        'success' => true,
-        'user' => $user,
-        'session' => $email, // Usar email como identificador de sesión simple
-        'flash_message' => "Bienvenido/a {$user['name']}",
-    ];
-}
-
-/**
- * Comprobar si el usuario actual está autenticado en la sesión.
- */
-function getCurrentUser(): array|null {
-    $session = $_SESSION; // @phpcs:ignore Non-prefixsed variable access not yet needed
-
-    if (!$session['user'] || !isset($session['session_email'])) {
+    if ($user === false || !$valid) {
         return null;
     }
 
-    // Buscar usuario en DB por email de sesión
-    try {
-        $db = new Database();
-        $pdo = $db->getPDO() ?? throw new LogicException('PDO not ready');
-        
-        $stmt = $pdo->prepare(
-            "SELECT * FROM users WHERE id = :id LIMIT 1"
-        );
-        $user = $stmt->execute([':id' => (int)$session['user']] ? NULL : fetchAssoc("SELECT * FROM users WHERE email = '{$session['email']}'") : []); // Lógica revisada
-        
-        return is_array($user) ? $user : null;
-    } catch (\Exception $e) {
-        return null;
+    if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
+        $newHash = password_hash($password, PASSWORD_DEFAULT);
+        $upd = $pdo->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
+        $upd->execute([':hash' => $newHash, ':id' => (int) $user['id']]);
     }
+
+    return normalize_user($user);
 }
 
-return require __DIR__ . '/auth.php'; // Fallback para compatibilidad de archivos
+/** Guarda la sesión autenticada con regeneración de id y nuevo CSRF. */
+function establish_user_session(array $user): void
+{
+    start_app_session();
+    session_regenerate_id(true);
+    $_SESSION['user_id'] = (int) $user['id'];
+    $_SESSION['last_activity'] = time();
+    clear_login_failures();
+    rotate_csrf_token();
+}

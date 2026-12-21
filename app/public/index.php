@@ -1,112 +1,365 @@
+<?php
+declare(strict_types=1);
+
+/* app/public/index.php — Panel del Simulador de Equipo Fullstack */
+
+require_once __DIR__ . '/../src/bootstrap.php';
+
+start_app_session();
+init_locale();
+send_security_headers('page');
+
+$user = current_user();
+if ($user === null) {
+    header('Location: login.php', true, 302);
+    exit;
+}
+
+$csrf = csrf_token();
+$roleKey = 'role.' . $user['sprint_role'];
+$roleLabel = t($roleKey);
+if ($roleLabel === $roleKey) {
+    $roleLabel = (string) $user['sprint_role'];
+}
+?>
 <!DOCTYPE html>
-<html lang="es">
+<html lang="<?php echo e(locale_bcp47()); ?>">
 <head>
     <meta charset="UTF-8">
-    <title>Dashboard - Simulador de Equipo Fullstack</title>
-    
-    <!-- CSS Estilos -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="/app/public/assets/css/app.css">
-    
-    <!-- JS Scripts -->
-    <script src="/app/public/assets/js/compat.js"></script>
-    <script src="/app/public/assets/js/main.js"></script>
-    <script src="/app/public/assets/js/board.js"></script>
-    <script src="/app/public/assets/js/chat.js"></script>
-    <script src="/app/public/assets/js/video-container.js"></script>
-    
-    <style>
-        body { background: rgb(128, 130, 135); font-family: sans-serif; }
-        
-        h2.nav-logo { font-size: 1.4rem; font-weight: bold; text-decoration: underline; margin-bottom: 0.5rem; }
-        
-        .tab-link[aria-selected="true"] { color: var(--active-color, #198754 ); }
-        .tab-link:not([aria-selected]) { color: var(--inactive-color, #6c757d); }
-        .tab-link:hover { background: var(--tab-hover-bg, rgba(59, 59, 69, 0.1)); }
-        
-        .kanban-column-container { display: flex; flex-wrap: wrap; padding-block: 2rem; margin:auto; }
-        
-        .kanban-column { flex: 1; min-width: 300px; max-width: 45%; }
-        @media (max-width:960px) { .kanban-column { width: 100%; } }
-        
-        .kanban-column h3 { border-bottom: 2px solid #f8f9fa; padding-block-end: 0.7rem; margin-block-end: 0; font-size: 1.1rem; }
-        
-        .tickets-column { background: white; border-radius: 0.4rem; padding: 1.5rem 1.5rem 2rem; overflow-y: auto; margin-top: 1.25rem; max-height: 50vh; }
-        
-        .ticket-card { background: var(--card-bg, #fff); border-radius: 0.4rem !important; margin-bottom: 1rem; padding: 1.25rem 1rem 0 ; }
-        .ticket-card .ticket-code { font-size: 0.85rem; color: var(--text-muted, #6c757d); background: var(--bg-secondary, #e9ecef) !important; padding: 0.35rem 0.65rem; border-radius: 0.2rem; display: inline-block; margin-bottom: 0.5rem; }
-        .ticket-card h4 { font-size: 1rem; margin: 0.5rem 0 0 !important; line-height: 1.3 !important; word-wrap: break-word; color: var(--text-color, #212529); }
-        .ticket-card p { font-size: 0.85rem; color: var(--text-muted, #6c757d); margin: 0 !important; line-height: 1.3 !important; padding-bottom: 0.85rem; word-wrap: break-word; }
-        
-        .btn { border-radius: 0.4rem; font-size: 0.9rem; padding-block: 0.5rem !important; }
-        
-        .ticket-actions .btn { margin-inline-start: 0.5rem; }
-        .modal-header h2.btn-close { color: var(--border-color, #dee2e6); }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?php echo e($csrf); ?>">
+    <meta name="description" content="<?php echo te('meta.panel_desc'); ?>">
+    <title><?php echo te('meta.panel_title', ['view' => t('nav.resumen'), 'app' => t('app.name')]); ?></title>
+    <link rel="stylesheet" href="assets/css/app.css">
+    <script src="assets/js/i18n.js" defer></script>
+    <script src="assets/js/api.js" defer></script>
+    <script src="assets/js/app.js" defer></script>
 </head>
-<body class="py-3 px-4 d-flex flex-column min-vh-100">
-    
-    <!-- Navegación del Dashboard -->
-    <nav class="bg-dark rounded-3 text-white mb-4 pb-3">
-        <div class="container-fluid px-2 d-flex flex-row align-items-center justify-content-between p-px">
-            
-            <!-- Logo/Dashboard -->
-            <h2 class="d-flex align-items-center justify-content-end me-auto vh-100">Dashboard - Simulador Fullstack</h2>
-            
-            <!-- Tabs de navegación -->
-            <div class="tab-nav d-flex flex-column mx-3 align-items-start text-decoration-none rounded"></div>
+<body class="app-body">
+    <a class="skip-link" href="#contenido"><?php echo te('dash.skip'); ?></a>
+
+    <header class="app-header">
+        <div class="app-header-inner">
+            <a class="brand" href="../../" aria-label="<?php echo te('dash.brand_aria', ['app' => t('app.name')]); ?>">
+                <span class="brand-mark" aria-hidden="true">SF</span>
+                <span class="brand-name"><?php echo te('app.name'); ?></span>
+            </a>
+            <div class="session-bar">
+                <span class="session-user" aria-label="<?php echo te('dash.session_aria'); ?>">
+                    <span class="session-name"><?php echo e($user['name']); ?></span>
+                    <span class="badge" id="userRoleBadge"><?php echo e($roleLabel); ?></span>
+                </span>
+                <?php echo language_switcher(null, [], 'lang-switch lang-switch-panel'); ?>
+                <button type="button" class="btn btn-small btn-ghost" id="logoutButton"><?php echo te('dash.logout'); ?></button>
+            </div>
         </div>
+    </header>
+
+    <nav class="app-nav" aria-label="<?php echo te('dash.nav_aria'); ?>">
+        <ul class="nav-list">
+            <li><a class="nav-link" href="#resumen" data-view="resumen" aria-current="page"><?php echo te('nav.resumen'); ?></a></li>
+            <li><a class="nav-link" href="#tablero" data-view="tablero"><?php echo te('nav.tablero'); ?></a></li>
+            <li><a class="nav-link" href="#standup" data-view="standup"><?php echo te('nav.standup'); ?></a></li>
+            <li><a class="nav-link" href="#commits" data-view="commits"><?php echo te('nav.commits'); ?></a></li>
+            <li><a class="nav-link" href="#chat" data-view="chat"><?php echo te('nav.chat'); ?></a></li>
+            <li><a class="nav-link" href="#equipo" data-view="equipo"><?php echo te('nav.equipo'); ?></a></li>
+            <li><a class="nav-link" href="#cierre" data-view="cierre"><?php echo te('nav.cierre'); ?></a></li>
+        </ul>
     </nav>
-    
-    <!-- Contenido Principal del Dashboard -->
-    <main class="container-fluid px-4 flex-grow-1">
-        
-        <!-- Tab: Inicio (Dashboard) -->
-        <div class="row g-4 mt-2" id="dashboard">
-            <!-- Columna 1: Estado y Resumen -->
-            <div class="col-lg-3">
-                <div class="card h-100 mb-3">
-                    <div class="card-body p-3">
-                        <h2 class="d-flex align-items-center justify-content-between mb-3">📊 Estado del Sprint</h2>
-                        <p><strong>Día:</strong> <span id="current-day">1</span></p>
-                        <p><strong>Total Usuarios:</strong> <span id="user-count">0</span></p>
-                        <p><strong>Tickets Abiertos:</strong> <span id="open-tickets">0</span></p>
-                    </div>
+
+    <div class="banner-region">
+        <p class="banner banner-status" id="appStatus" role="status" aria-live="polite" hidden></p>
+        <p class="banner banner-alert" id="appAlert" role="alert" tabindex="-1" hidden></p>
+    </div>
+
+    <main id="contenido" class="app-main" tabindex="-1">
+        <h1 class="sr-only"><?php echo te('dash.h1'); ?></h1>
+
+        <noscript>
+            <p class="banner banner-alert"><?php echo te('dash.noscript'); ?></p>
+        </noscript>
+
+        <!-- ===================== RESUMEN ===================== -->
+        <section class="view" id="view-resumen" data-view="resumen" aria-labelledby="title-resumen">
+            <div class="view-head">
+                <div>
+                    <p class="eyebrow mono"><?php echo te('view.resumen.eyebrow'); ?></p>
+                    <h2 id="title-resumen" tabindex="-1"><?php echo te('view.resumen.title'); ?></h2>
+                    <p class="view-lead"><?php echo te('view.resumen.lead'); ?></p>
                 </div>
-                
-                <div class="card h-100 mb-3">
-                    <div class="card-body p-3">
-                        <h2 class="d-flex align-items-center justify-content-between mb-3">🛠️ Rutas del Sprint</h2>
-                        <ul class="list-group list-group-flush" id="route-list"></ul>
-                    </div>
+                <button type="button" class="btn btn-ghost btn-small" id="refreshData"><?php echo te('dash.refresh_data'); ?></button>
+            </div>
+            <div id="resumenContent" class="resumen-content" aria-busy="true">
+                <p class="empty"><?php echo te('dash.loading'); ?></p>
+            </div>
+        </section>
+
+        <!-- ===================== TABLERO ===================== -->
+        <section class="view" id="view-tablero" data-view="tablero" aria-labelledby="title-tablero" hidden>
+            <div class="view-head">
+                <div>
+                    <p class="eyebrow mono"><?php echo te('view.tablero.eyebrow'); ?></p>
+                    <h2 id="title-tablero" tabindex="-1"><?php echo te('view.tablero.title'); ?></h2>
+                    <p class="view-lead"><?php echo te('view.tablero.lead'); ?></p>
+                </div>
+                <div class="view-actions">
+                    <button type="button" class="btn btn-primary btn-small" id="toggleTicketForm" aria-expanded="false" aria-controls="newTicketPanel"><?php echo te('board.new_ticket'); ?></button>
+                    <button type="button" class="btn btn-ghost btn-small" id="refreshBoard"><?php echo te('board.refresh'); ?></button>
                 </div>
             </div>
-            
-            <!-- Columna 2: Tablero Kanban -->
-            <div class="col-lg-9">
-                <h3 class="mb-4">📋 Sprint Board / Tickets (Fullstack)</h3>
-                
-                <div class="kanban-column-container d-flex flex-wrap" id="kanban-board"></div>
-                
-                <button class="btn btn-outline-primary mt-3" onclick="Board.render()">↻ Renovar vista</button>
+
+            <div class="panel" id="newTicketPanel" hidden>
+                <h3><?php echo te('board.create_heading'); ?></h3>
+                <form id="ticketForm" class="form-grid">
+                    <div class="field field-wide">
+                        <label for="ticketTitle"><?php echo te('form.title'); ?></label>
+                        <input type="text" id="ticketTitle" name="title" required minlength="3" maxlength="180" autocomplete="off">
+                    </div>
+                    <div class="field">
+                        <label for="ticketPoints"><?php echo te('form.story_points'); ?></label>
+                        <input type="number" id="ticketPoints" name="story_points" required min="0.5" max="50" step="0.5" value="1">
+                    </div>
+                    <div class="field">
+                        <label for="ticketStatus"><?php echo te('form.initial_status'); ?></label>
+                        <select id="ticketStatus" name="status">
+                            <option value="todo"><?php echo te('ticket_status.todo'); ?></option>
+                            <option value="backlog"><?php echo te('ticket_status.backlog'); ?></option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="ticketAssignee"><?php echo te('form.assignee'); ?></label>
+                        <select id="ticketAssignee" name="assignee_id">
+                            <option value=""><?php echo te('form.unassigned'); ?></option>
+                        </select>
+                    </div>
+                    <div class="field field-wide">
+                        <label for="ticketCriteria"><?php echo te('form.acceptance_criteria'); ?> <span class="optional"><?php echo te('common.optional'); ?></span></label>
+                        <textarea id="ticketCriteria" name="acceptance_criteria" rows="3" maxlength="2000"></textarea>
+                    </div>
+                    <div class="form-actions field-wide">
+                        <button type="submit" class="btn btn-primary"><?php echo te('form.create_ticket'); ?></button>
+                        <button type="button" class="btn btn-ghost" id="cancelTicketForm"><?php echo te('common.cancel'); ?></button>
+                    </div>
+                </form>
             </div>
-        </div>
 
-        <!-- Tab: Tickets -->
-        <div class="row g-4 mt-2 d-none" id="tickets"></div>
+            <div id="kanbanBoard" class="kanban-board" aria-busy="true">
+                <p class="empty"><?php echo te('board.loading'); ?></p>
+            </div>
+        </section>
 
-        <!-- Tab: Chat del Equipo -->
-        <div class="row g-4 mt-2 d-none" id="chat"></div>
+        <!-- ===================== STANDUP ===================== -->
+        <section class="view" id="view-standup" data-view="standup" aria-labelledby="title-standup" hidden>
+            <div class="view-head">
+                <div>
+                    <p class="eyebrow mono"><?php echo te('view.standup.eyebrow'); ?></p>
+                    <h2 id="title-standup" tabindex="-1"><?php echo te('view.standup.title'); ?></h2>
+                    <p class="view-lead"><?php echo te('view.standup.lead'); ?></p>
+                </div>
+            </div>
 
-        <!-- Tab: Presentación/Debrief -->
-        <div class="row g-4 mt-2 d-none" id="video-container"></div>
+            <form id="standupForm" class="panel form-grid">
+                <p class="field-wide form-hint"><?php echo te('standup.date'); ?> <strong id="standupDate">—</strong></p>
+                <div class="field field-wide">
+                    <label for="yesterdayText"><?php echo te('standup.yesterday'); ?></label>
+                    <textarea id="yesterdayText" name="yesterday_text" rows="3" required maxlength="2000"></textarea>
+                </div>
+                <div class="field field-wide">
+                    <label for="todayText"><?php echo te('standup.today'); ?></label>
+                    <textarea id="todayText" name="today_text" rows="3" required maxlength="2000"></textarea>
+                </div>
+                <div class="field">
+                    <label for="blockerText"><?php echo te('standup.blockers'); ?> <span class="optional"><?php echo te('common.optional'); ?></span></label>
+                    <textarea id="blockerText" name="blocker_text" rows="2" maxlength="2000"></textarea>
+                </div>
+                <div class="field">
+                    <label for="blockedTicket"><?php echo te('standup.blocked_ticket'); ?> <span class="optional"><?php echo te('common.optional'); ?></span></label>
+                    <select id="blockedTicket" name="blocked_ticket_id">
+                        <option value=""><?php echo te('common.none'); ?></option>
+                    </select>
+                </div>
+                <div class="form-actions field-wide">
+                    <button type="submit" class="btn btn-primary"><?php echo te('standup.submit'); ?></button>
+                </div>
+            </form>
 
+            <section class="sub-section" aria-labelledby="standupListTitle">
+                <h3 id="standupListTitle"><?php echo te('standup.list_title'); ?></h3>
+                <div id="standupList" class="stack">
+                    <p class="empty"><?php echo te('standup.loading'); ?></p>
+                </div>
+            </section>
+        </section>
+
+        <!-- ===================== COMMITS Y PRS ===================== -->
+        <section class="view" id="view-commits" data-view="commits" aria-labelledby="title-commits" hidden>
+            <div class="view-head">
+                <div>
+                    <p class="eyebrow mono"><?php echo te('view.commits.eyebrow'); ?></p>
+                    <h2 id="title-commits" tabindex="-1"><?php echo te('view.commits.title'); ?></h2>
+                    <p class="view-lead"><?php echo te('view.commits.lead'); ?></p>
+                </div>
+            </div>
+
+            <div class="columns-2">
+                <section class="panel" aria-labelledby="commitFormTitle">
+                    <h3 id="commitFormTitle"><?php echo te('commits.form_title'); ?></h3>
+                    <form id="commitForm" class="form-grid">
+                        <div class="field field-wide">
+                            <label for="commitBranch"><?php echo te('commits.branch'); ?></label>
+                            <input type="text" id="commitBranch" name="branch_name" required maxlength="120" autocomplete="off" placeholder="feat/T-204-descripcion" aria-describedby="commitBranchHint">
+                            <p class="field-hint" id="commitBranchHint"><?php echo te('commits.branch_hint_before'); ?> <code>feat|fix|docs|refactor|test/T-204-descripcion</code>.</p>
+                        </div>
+                        <div class="field field-wide">
+                            <label for="commitTicket"><?php echo te('commits.related_ticket'); ?> <span class="optional"><?php echo te('common.optional'); ?></span></label>
+                            <select id="commitTicket" name="ticket_id">
+                                <option value=""><?php echo te('common.none'); ?></option>
+                            </select>
+                        </div>
+                        <div class="field field-wide">
+                            <label for="commitMessage"><?php echo te('commits.message'); ?></label>
+                            <input type="text" id="commitMessage" name="message" required minlength="3" maxlength="255" autocomplete="off">
+                        </div>
+                        <div class="form-actions field-wide">
+                            <button type="submit" class="btn btn-primary"><?php echo te('commits.save_local'); ?></button>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="panel" aria-labelledby="prFormTitle">
+                    <h3 id="prFormTitle"><?php echo te('commits.pr_title'); ?></h3>
+                    <form id="prForm" class="form-grid">
+                        <div class="field field-wide">
+                            <label for="prTicket"><?php echo te('commits.pr_ticket'); ?></label>
+                            <select id="prTicket" name="ticket_id" required>
+                                <option value=""><?php echo te('commits.select_ticket'); ?></option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="prSource"><?php echo te('commits.source'); ?></label>
+                            <input type="text" id="prSource" name="source_branch" required maxlength="120" autocomplete="off" placeholder="feat/T-204-descripcion">
+                        </div>
+                        <div class="field">
+                            <label for="prTarget"><?php echo te('commits.target'); ?></label>
+                            <input type="text" id="prTarget" name="target_branch" required maxlength="100" value="main" autocomplete="off">
+                        </div>
+                        <div class="field field-wide">
+                            <label for="prSummary"><?php echo te('commits.summary'); ?></label>
+                            <textarea id="prSummary" name="summary" rows="3" required minlength="3" maxlength="2000"></textarea>
+                        </div>
+                        <div class="field field-wide">
+                            <label for="prTestNotes"><?php echo te('commits.test_notes'); ?> <span class="optional"><?php echo te('common.optional'); ?></span></label>
+                            <textarea id="prTestNotes" name="test_notes" rows="2" maxlength="2000"></textarea>
+                        </div>
+                        <div class="form-actions field-wide">
+                            <button type="submit" class="btn btn-primary"><?php echo te('commits.open_pr'); ?></button>
+                        </div>
+                    </form>
+                </section>
+            </div>
+
+            <section class="sub-section" aria-labelledby="commitListTitle">
+                <h3 id="commitListTitle"><?php echo te('commits.list_title'); ?></h3>
+                <div id="commitList" class="stack">
+                    <p class="empty"><?php echo te('commits.loading'); ?></p>
+                </div>
+            </section>
+
+            <section class="sub-section" aria-labelledby="prListTitle">
+                <h3 id="prListTitle"><?php echo te('commits.pr_list_title'); ?></h3>
+                <div id="prList" class="stack">
+                    <p class="empty"><?php echo te('commits.pr_loading'); ?></p>
+                </div>
+            </section>
+        </section>
+
+        <!-- ===================== CHAT ===================== -->
+        <section class="view" id="view-chat" data-view="chat" aria-labelledby="title-chat" hidden>
+            <div class="view-head">
+                <div>
+                    <p class="eyebrow mono"><?php echo te('view.chat.eyebrow'); ?></p>
+                    <h2 id="title-chat" tabindex="-1"><?php echo te('view.chat.title'); ?></h2>
+                    <p class="view-lead"><?php echo te('view.chat.lead'); ?></p>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="chat-toolbar">
+                    <div class="field">
+                        <label for="chatChannel"><?php echo te('chat.channel'); ?>: <strong id="chatChannelName"><?php echo te('channel.general'); ?></strong></label>
+                        <select id="chatChannel">
+                            <option value="general"><?php echo te('channel.general'); ?></option>
+                            <option value="frontend"><?php echo te('channel.frontend'); ?></option>
+                            <option value="backend"><?php echo te('channel.backend'); ?></option>
+                            <option value="qa"><?php echo te('channel.qa'); ?></option>
+                            <option value="random"><?php echo te('channel.random'); ?></option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-small" id="refreshChat"><?php echo te('chat.refresh'); ?></button>
+                </div>
+
+                <ol id="chatMessages" class="chat-messages" aria-label="<?php echo te('chat.messages_aria'); ?>">
+                    <li class="empty"><?php echo te('chat.loading'); ?></li>
+                </ol>
+
+                <form id="chatForm" class="chat-form">
+                    <div class="field">
+                        <label for="chatBody"><?php echo te('chat.new_message_in', ['channel' => t('channel.general')]); ?></label>
+                        <textarea id="chatBody" name="body" rows="2" required maxlength="1000"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><?php echo te('chat.send'); ?></button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ===================== EQUIPO Y MODO ===================== -->
+        <section class="view" id="view-equipo" data-view="equipo" aria-labelledby="title-equipo" hidden>
+            <div class="view-head">
+                <div>
+                    <p class="eyebrow mono"><?php echo te('view.equipo.eyebrow'); ?></p>
+                    <h2 id="title-equipo" tabindex="-1"><?php echo te('view.equipo.title'); ?></h2>
+                    <p class="view-lead"><?php echo te('view.equipo.lead'); ?></p>
+                </div>
+            </div>
+
+            <section class="panel" aria-labelledby="ownModeTitle">
+                <h3 id="ownModeTitle"><?php echo te('equipo.own_title'); ?></h3>
+                <p id="modeDescription" class="form-hint"></p>
+                <div id="modeControls" class="mode-controls" role="group" aria-label="<?php echo te('equipo.controls_aria'); ?>"></div>
+                <p id="modeLockNote" class="lock-note" hidden></p>
+            </section>
+
+            <section class="sub-section" aria-labelledby="teamTitle">
+                <h3 id="teamTitle"><?php echo te('equipo.team_title'); ?></h3>
+                <div id="teamList" class="stack">
+                    <p class="empty"><?php echo te('equipo.loading'); ?></p>
+                </div>
+            </section>
+        </section>
+
+        <!-- ===================== CIERRE ===================== -->
+        <section class="view" id="view-cierre" data-view="cierre" aria-labelledby="title-cierre" hidden>
+            <div class="view-head">
+                <div>
+                    <p class="eyebrow mono"><?php echo te('view.cierre.eyebrow'); ?></p>
+                    <h2 id="title-cierre" tabindex="-1"><?php echo te('view.cierre.title'); ?></h2>
+                    <p class="view-lead"><?php echo te('view.cierre.lead'); ?></p>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3><?php echo te('cierre.checklist'); ?></h3>
+                <ul id="closeChecklist" class="checklist"></ul>
+                <p id="closeHint" class="field-hint"></p>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" id="closeDayButton"><?php echo te('cierre.close'); ?></button>
+                </div>
+            </div>
+        </section>
     </main>
 
-    <!-- Footer con información de autenticación -->
-    <footer class="bg-dark text-white rounded-3 py-2 mt-auto px-3">
-        <small class="d-block w-100 fw-bold mb-1">Sesión iniciada: juan.dev@empresa.com (DevJuan) | Role: Frontend | Modo: Guided</small>
+    <footer class="app-footer">
+        <p><?php echo te('app.name'); ?> · <span id="footerUser"><?php echo e($user['name']); ?></span> · <?php echo te('dash.footer_suffix'); ?></p>
     </footer>
-
 </body>
 </html>

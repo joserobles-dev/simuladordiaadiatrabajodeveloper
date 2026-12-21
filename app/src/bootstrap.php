@@ -1,98 +1,352 @@
 <?php
-/**
- * app/src/bootstrap.php
- * Funciones helper para autenticación, gestión de sesión y usuarios
- */
+declare(strict_types=1);
 
-// Comprobar si existe sesión iniciada (similar a cdmon con $_SESSION)
-if (session_status() === PHP_SESSION_NONE || empty($_SESSION['user_id'])) {
-    try {
-        session_start();
-    } catch (\Exception $e) {
-        // Ignorar excepciones de sesión - puede ser incompatible con Apache/Nginx
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/i18n.php';
+
+date_default_timezone_set(app_config()['timezone']);
+ini_set('display_errors', '0');
+ini_set('display_startup_errors', '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+
+/**
+ * Ruta pública de la aplicación (directorio que contiene api.php/login.php).
+ * Funciona igual en la raíz del dominio o en un subdirectorio.
+ */
+function app_base_path(): string
+{
+    static $path = null;
+    if (is_string($path)) {
+        return $path;
     }
+
+    $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    $dir = rtrim(str_replace('\\', '/', dirname($script)), '/');
+    if ($dir === '' || $dir === '.' || $dir[0] !== '/') {
+        $dir = $dir === '' || $dir === '.' ? '' : '/' . $dir;
+    }
+    $path = $dir . '/';
+    return $path;
 }
 
-/**
- * Obtener datos del usuario actual desde la sesión
- * Retorna array con datos del usuario o null si no hay sesión iniciada
- */
-function getUserSessionData() {
-    if (!isset($_SESSION['user_id']) || empty($_SESSION['user_id'])) {
-        return false; // No hay sesión iniciada
+/** ¿La petición llega por HTTPS (directa o tras proxy)? */
+function is_https(): bool
+{
+    if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
+        return true;
     }
-    
-    try {
-        $db = DB::pd->prepare("SELECT * FROM users WHERE id = ? LIMIT 1");
-        $res = $db->{'execute'}([$_SESSION['user_id']]);
-        
-        if ($result = $res->fetch()) {
-            $_SESSION['user'] = [
-                'id' => (int) $result['id'],
-                'name' => $result['name'], // Nombre real del usuario
-                'email' => trim($result['email']),
-                'sprint_role' => $result['sprint_role'],
-                'learning_mode' => ($result['learning_mode'] ?? ''),
-                'mode_locked_by_teacher' => (int) $result['mode_locked_by_teacher'],
-                'daily_step' => $result['daily_step'] ?? 'daily', // Progreso actual del usuario
-            ];
-            
-            return $_SESSION['user'];
+    if (($_SERVER['SERVER_PORT'] ?? '') === '443') {
+        return true;
+    }
+    if (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https') {
+        return true;
+    }
+    return false;
+}
+
+/** Inicia la sesión con cookies seguras y modo estricto. */
+function start_app_session(): void
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+
+    $config = app_config();
+    $idle = (int) $config['security']['session_idle_seconds'];
+
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    ini_set('session.cookie_httponly', '1');
+    ini_set('session.cookie_samesite', 'Lax');
+    ini_set('session.gc_maxlifetime', (string) $idle);
+
+    session_name($config['security']['session_name']);
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => app_base_path(),
+        'secure' => is_https(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}
+
+/** Destruye la sesión y la cookie asociada. */
+function end_app_session(): void
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        start_app_session();
+    }
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        $cookie = [
+            'expires' => time() - 42000,
+            'path' => $params['path'] ?: app_base_path(),
+            'secure' => (bool) $params['secure'],
+            'httponly' => (bool) $params['httponly'],
+            'samesite' => $params['samesite'] ?: 'Lax',
+        ];
+        if (!empty($params['domain'])) {
+            $cookie['domain'] = $params['domain'];
         }
-    } catch (\Exception $e) {
-        // Ignore exception
+        setcookie(session_name(), '', $cookie);
     }
-    
-    return false; // User not found
+    session_destroy();
 }
 
 /**
- * Verificar y establecer contraseña en BCrypt (para autenticación)
+ * Cabeceras de seguridad según el contexto.
+ * - api: respuestas JSON sin recursos.
+ * - auth/page: solo recursos propios (sin estilos/scripts inline ni CDNs).
  */
-function verifyPassword($password, $hash) {
-    if (is_string($hash)) {
-        return password_verify(trim($password), $hash);
+function send_security_headers(string $context = 'page'): void
+{
+    if (headers_sent()) {
+        return;
     }
-    throw new Exception('Contraseña no válida');
+
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('X-Frame-Options: DENY');
+    header('Cross-Origin-Opener-Policy: same-origin');
+    header('Cross-Origin-Resource-Policy: same-origin');
+    header('X-Permitted-Cross-Domain-Policies: none');
+    header('X-XSS-Protection: 0');
+    header('Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()');
+    header('Cache-Control: no-store, max-age=0');
+    header('Pragma: no-cache');
+
+    if (is_https()) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+
+    if ($context === 'api') {
+        header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+        return;
+    }
+
+    // Login y panel: sin inline, sin CDN, sin iframes.
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
 }
 
-/**
- * Validar y guardar usuario en sesión del servidor (para autenticación segura)
- */
-function requireAuthenticatedUser() {
-    if (!isset($_SESSION['user_id'])) {
-        http_response_code(401); // Unauthorized
-        exit(json_encode(['status' => 'error', 'message' => 'Sesión no iniciada']));
-    }
-    
-    return $_SESSION['user'] ?? false;
+/** Escapa texto para HTML. */
+function e(mixed $value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-/**
- * Validar y guardar usuario en sesión del servidor (para autenticación segura)
- */
-function getAuthenticatedUser() {
-    if (!isset($_SESSION['user_id'])) {
-        http_response_code(401); // Unauthorized
-        exit(json_encode(['status' => 'error', 'message' => 'Sesión no iniciada']));
-    }
-    
-    return $_SESSION['user'] ?? false;
+/** Respuesta JSON y fin de ejecución. */
+function json_response(array $payload, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(
+        $payload,
+        JSON_UNESCAPED_UNICODE
+        | JSON_UNESCAPED_SLASHES
+        | JSON_INVALID_UTF8_SUBSTITUTE
+        | JSON_HEX_TAG
+        | JSON_HEX_AMP
+        | JSON_HEX_APOS
+        | JSON_HEX_QUOT
+    );
+    exit;
 }
 
-/**
- * Verificar si el usuario está autenticado y bloquear sesión en modo guiado con restricción del profesor
- */
-function canUserChangeMode() {
-    $authed = getAuthenticatedUser();
-    
-    if (!isset($authed)) {
-        return true; // Si no hay sesión, permitir cambio de modo
+/** Lee y valida un cuerpo JSON. */
+function read_json_body(): array
+{
+    $max = (int) app_config()['security']['max_body_bytes'];
+    $declared = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+    if ($declared > $max) {
+        json_response(['status' => 'error', 'message' => t('api.request_too_large')], 413);
     }
-    
-    if ($authed['mode_locked_by_teacher']) {
-        return false; // Profesor bloqueó modo guiado del alumno
+    $raw = file_get_contents('php://input');
+    if ($raw === false || $raw === '') {
+        return [];
     }
-    
-    return $authed['learning_mode'] === 'free'; // Modo libre = permitir cambio
+    if (strlen($raw) > $max) {
+        json_response(['status' => 'error', 'message' => t('api.request_too_large')], 413);
+    }
+    try {
+        $data = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
+    } catch (JsonException) {
+        json_response(['status' => 'error', 'message' => t('api.invalid_json')], 400);
+    }
+    if (!is_array($data)) {
+        json_response(['status' => 'error', 'message' => t('api.body_must_be_object')], 400);
+    }
+    return $data;
+}
+
+/** Token CSRF de la sesión actual. */
+function csrf_token(): string
+{
+    start_app_session();
+    if (empty($_SESSION['csrf_token']) || !is_string($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+/** Rota el token CSRF (tras iniciar sesión). */
+function rotate_csrf_token(): string
+{
+    start_app_session();
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    return $_SESSION['csrf_token'];
+}
+
+/** Comprueba el token CSRF en cabecera X-CSRF-Token o campo csrf_token. */
+function verify_csrf(): void
+{
+    start_app_session();
+    $sent = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? '');
+    $expected = $_SESSION['csrf_token'] ?? '';
+    if (!is_string($sent) || !is_string($expected) || $expected === '' || !hash_equals($expected, $sent)) {
+        json_response(['status' => 'error', 'message' => t('api.invalid_csrf')], 403);
+    }
+}
+
+/** Usuario autenticado actual (o null). Refresca rol/modo desde la BD en cada petición. */
+function current_user(): ?array
+{
+    start_app_session();
+    if (empty($_SESSION['user_id'])) {
+        return null;
+    }
+
+    $idle = (int) app_config()['security']['session_idle_seconds'];
+    $last = (int) ($_SESSION['last_activity'] ?? 0);
+    if ($last > 0 && (time() - $last) > $idle) {
+        end_app_session();
+        return null;
+    }
+
+    try {
+        $stmt = db()->prepare(
+            'SELECT id, name, email, sprint_role, learning_mode, mode_locked_by_teacher, daily_step, created_at
+             FROM users WHERE id = :id LIMIT 1'
+        );
+        $stmt->execute([':id' => (int) $_SESSION['user_id']]);
+        $row = $stmt->fetch();
+    } catch (Throwable $e) {
+        log_app('Error cargando usuario de sesión: ' . $e->getMessage());
+        return null;
+    }
+
+    if ($row === false) {
+        end_app_session();
+        return null;
+    }
+
+    $_SESSION['last_activity'] = time();
+    return normalize_user($row);
+}
+
+/** Exige sesión activa en la API; responde 401 si no la hay. */
+function require_api_auth(): array
+{
+    $user = current_user();
+    if ($user === null) {
+        json_response(['status' => 'error', 'message' => t('api.auth_required')], 401);
+    }
+    return $user;
+}
+
+/* ---------- Limitación de intentos de login ---------- */
+
+function login_attempts_recent(): array
+{
+    start_app_session();
+    $window = (int) app_config()['security']['login_window_seconds'];
+    $now = time();
+    $attempts = $_SESSION['login_attempts'] ?? [];
+    if (!is_array($attempts)) {
+        $attempts = [];
+    }
+    $recent = [];
+    foreach ($attempts as $ts) {
+        if (is_int($ts) && ($now - $ts) < $window) {
+            $recent[] = $ts;
+        }
+    }
+    $_SESSION['login_attempts'] = $recent;
+    return $recent;
+}
+
+function login_is_throttled(): bool
+{
+    return count(login_attempts_recent()) >= (int) app_config()['security']['login_max_attempts'];
+}
+
+function record_login_failure(): void
+{
+    $attempts = login_attempts_recent();
+    $attempts[] = time();
+    $_SESSION['login_attempts'] = $attempts;
+}
+
+function clear_login_failures(): void
+{
+    start_app_session();
+    unset($_SESSION['login_attempts']);
+}
+
+/* ---------- Limitación por IP + email (independiente de la cookie) ---------- */
+
+function login_throttle_path(string $email): string
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    $key = hash('sha256', strtolower(trim($email)) . '|' . $ip);
+    return rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'simulador_login_' . $key . '.json';
+}
+
+/** @return int[] timestamps recientes */
+function login_throttle_recent(string $email): array
+{
+    $file = login_throttle_path($email);
+    $raw = @file_get_contents($file);
+    if (!is_string($raw) || $raw === '') {
+        return [];
+    }
+    $data = json_decode($raw, true);
+    if (!is_array($data)) {
+        return [];
+    }
+    $window = (int) app_config()['security']['login_window_seconds'];
+    $now = time();
+    $recent = [];
+    foreach ($data as $ts) {
+        if (is_int($ts) && ($now - $ts) < $window) {
+            $recent[] = $ts;
+        }
+    }
+    return $recent;
+}
+
+function login_throttle_is_blocked(string $email): bool
+{
+    $max = (int) app_config()['security']['login_ip_max_attempts'];
+    return count(login_throttle_recent($email)) >= $max;
+}
+
+function login_throttle_record(string $email): void
+{
+    $recent = login_throttle_recent($email);
+    $recent[] = time();
+    $file = login_throttle_path($email);
+    @file_put_contents($file, json_encode($recent), LOCK_EX);
+}
+
+function login_throttle_clear(string $email): void
+{
+    $file = login_throttle_path($email);
+    if (is_file($file)) {
+        @unlink($file);
+    }
 }

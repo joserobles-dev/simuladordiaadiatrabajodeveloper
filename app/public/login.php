@@ -1,71 +1,142 @@
 <?php
-/* app/public/login.php */
-/* Punto de entrada del login */
+declare(strict_types=1);
+
+/* app/public/login.php — Acceso al Simulador de Equipo Fullstack */
 
 require_once __DIR__ . '/../src/bootstrap.php';
 
-$userData = getUserSessionData();
+start_app_session();
+init_locale();
+send_security_headers('auth');
 
-// Redirigir si ya está logueado
-if (!empty($userData?['id'])) {
-    $_SESSION['redirect'] ??= '/app/public/index.php?page=dashboard';
-    $userData = null;
+// Si ya hay sesión activa, entrar directamente al panel.
+if (current_user() !== null) {
+    header('Location: index.php', true, 302);
+    exit;
 }
 
+$csrf = csrf_token();
+$rol = isset($_GET['rol']) && is_string($_GET['rol']) ? $_GET['rol'] : '';
+$esDocente = $rol === 'docente';
+$langQuery = $rol !== '' ? ['rol' => $rol] : [];
 ?>
 <!DOCTYPE html>
-<html lang="es">
+<html lang="<?php echo e(locale_bcp47()); ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Simulador de Equipo Fullstack</title>
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f8fafc; }
-        .login-container { max-width: 400px; margin: 50px auto; padding: 20px; text-align: center; }
-        .login-box { background-color: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-        h2 { margin-top: 0; color: #1e293b; }
-        .form-group { margin-bottom: 15px; text-align: left; }
-        label { display: block; margin-bottom: 5px; font-weight: 600; color: #475569; }
-        input[type="text"], input[type="email"], input[type="password"] { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 16px; }
-        .btn-login { background-color: #2563eb; color: white; padding: 12px; border: none; border-radius: 6px; cursor: pointer; width: 100%; font-weight: 600; font-size: 18px; }
-        .btn-login:hover { background-color: #1e40af; }
-    </style>
+    <meta name="description" content="<?php echo te('meta.login_desc'); ?>">
+    <title><?php echo te('meta.login_title', ['app' => t('app.name')]); ?></title>
+    <link rel="stylesheet" href="assets/css/auth.css">
+    <script src="assets/js/i18n.js" defer></script>
+    <script src="assets/js/login.js" defer></script>
 </head>
 <body>
-    <div class="login-container">
-        <div class="login-box">
-            <h2>Simulador de Equipo Fullstack</h2>
-            
-            <?php if (!empty($userData)): ?>
-                <p>Ya iniciaste sesión como <strong><?php echo htmlspecialchars($userData['name'] ?? '?'); ?></strong></p>
-                <a href="<?php echo $_SESSION['redirect'] ?? '/app/public/index.php'; ?>" class="btn btn-login" style="margin-top: 20px;">Ir al panel</a>
-            <?php else: ?>
-                <form action="/app/public/api.php?action=login" method="POST">
-                    <div class="form-group">
-                        <label for="email">Email:</label>
-                        <input type="email" id="email" name="email" required placeholder="johng.doe@empresa.com">
-                        <small style="color: #64748b; font-size: 12px;">Ejemplo: johng.doe@empresa.com</small>
+    <a class="skip-link" href="#contenido"><?php echo te('skip.link'); ?></a>
+
+    <div class="auth-shell">
+        <header class="auth-top">
+            <a class="back-link" href="../../">
+                <span class="brand-mark" aria-hidden="true">SF</span>
+                <span><?php echo te('app.name'); ?></span>
+            </a>
+            <div class="auth-top-meta">
+                <span class="mono"><?php echo te('login.top_label'); ?></span>
+                <?php echo language_switcher(null, $langQuery); ?>
+            </div>
+        </header>
+
+        <main id="contenido" class="auth-card" tabindex="-1">
+            <p class="eyebrow mono"><?php echo te($esDocente ? 'login.eyebrow_teacher' : 'login.eyebrow_student'); ?></p>
+            <h1><?php echo te('login.heading'); ?></h1>
+            <p class="lead"><?php echo te('login.lead'); ?></p>
+
+            <noscript>
+                <p class="alert alert-error"><?php echo te('login.noscript'); ?></p>
+            </noscript>
+
+            <p class="alert alert-error" id="loginError" role="alert" tabindex="-1" hidden></p>
+
+            <form id="loginForm" action="api.php?action=login" method="post" accept-charset="UTF-8">
+                <input type="hidden" name="csrf_token" value="<?php echo e($csrf); ?>">
+
+                <div class="field">
+                    <label for="email"><?php echo te('login.email'); ?></label>
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        required
+                        maxlength="160"
+                        autocomplete="username"
+                        inputmode="email"
+                        spellcheck="false"
+                        placeholder="juan.perez@alumno.com"
+                        aria-describedby="emailHint"
+                    >
+                    <p class="field-hint" id="emailHint"><?php echo te('login.email_hint'); ?></p>
+                </div>
+
+                <div class="field">
+                    <div class="label-row">
+                        <label for="password"><?php echo te('login.password'); ?></label>
+                        <button type="button" class="link-button" id="togglePassword" aria-controls="password" aria-pressed="false"><?php echo te('login.show_password'); ?></button>
                     </div>
-                    <div class="form-group">
-                        <label for="password">Contraseña:</label>
-                        <input type="password" id="password" name="password" required placeholder="******">
-                    </div>
-                    
-                    <?php if (!empty($userData)): ?>
-                    <button type="submit" class="btn btn-login">Iniciar sesión</button>
-                    <?php else: ?>
-                    </form>
-                    <!-- Botón para obtener datos de un usuario -->
-                    <details style="margin-top: 20px;">
-                        <summary style="cursor: pointer; color: #2563eb; font-weight: 600;">Ver usuarios disponibles (para testing)</summary>
-                        <div style="color: #64748b; margin-top: 10px;">
-                            Selecciona una cuenta de ejemplo del archivo /app/public/init_users.php para pruebas
-                        </div>
-                    </details>
-                    <?php endif; ?>
-                </form>
-            <?php endif; ?>
-        </div>
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        required
+                        maxlength="200"
+                        autocomplete="current-password"
+                        placeholder="••••••••"
+                    >
+                </div>
+
+                <button type="submit" class="btn btn-primary" id="loginSubmit">
+                    <span class="btn-label"><?php echo te('login.submit'); ?></span>
+                    <span aria-hidden="true">→</span>
+                </button>
+            </form>
+
+            <details class="demo-accounts"<?php echo $esDocente ? '' : ' open'; ?>>
+                <summary><?php echo te('login.demo_summary'); ?></summary>
+                <div class="accounts-wrap">
+                    <table>
+                        <caption class="sr-only"><?php echo te('login.demo_caption'); ?></caption>
+                        <thead>
+                            <tr>
+                                <th scope="col"><?php echo te('login.demo_role'); ?></th>
+                                <th scope="col"><?php echo te('login.demo_email'); ?></th>
+                                <th scope="col"><?php echo te('login.demo_password'); ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><?php echo te('role.teacher'); ?></td>
+                                <td><code>admin@alumno.com</code></td>
+                                <td><code>admin123</code></td>
+                            </tr>
+                            <tr>
+                                <td><?php echo te('login.demo_student'); ?></td>
+                                <td><code>juan.perez@alumno.com</code></td>
+                                <td><code>juan123</code></td>
+                            </tr>
+                            <tr>
+                                <td><?php echo te('login.demo_student'); ?></td>
+                                <td><code>juan.dev@empresa.com</code></td>
+                                <td><code>devJuanPass</code></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="field-hint"><?php echo te('login.demo_note'); ?></p>
+            </details>
+        </main>
+
+        <footer class="auth-foot">
+            <p class="mono"><?php echo te('login.footer'); ?></p>
+        </footer>
     </div>
 </body>
 </html>

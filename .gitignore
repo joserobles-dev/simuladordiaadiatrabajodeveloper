@@ -1,0 +1,14 @@
+# Secretos y configuración local
+.env
+app/src/config.local.php
+
+# Dependencias y artefactos
+node_modules/
+*.log
+*.bak
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

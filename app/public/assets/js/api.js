@@ -1,177 +1,136 @@
 // app/public/assets/js/api.js
 /**
- * Gestión de la API del servidor
+ * Cliente de la API del Simulador de Equipo Fullstack.
+ * - Rutas relativas a app/public/ (funciona en raíz o subdirectorio).
+ * - Sesión por cookie HttpOnly (sin tokens en localStorage).
+ * - Token CSRF en la cabecera X-CSRF-Token para toda mutación.
  */
+(function () {
+    'use strict';
 
-const API = {
-    baseUrl: window.location.pathname.split('app')[0] || '/',
-    
-    /**
-     * Llamada genérica a API
-     */
-    async request(options = {}) {
-        const url = this.baseUrl + options.url;
-        
-        if (!options.headers) options.headers = {};
-        options.headers['Content-Type'] = 'application/json';
-        
-        // Cargar sesión si existe
-        if (this.token && !options.excludeToken) {
-            options.headers['Authorization'] = `Bearer ${this.token}`;
+    class ApiError extends Error {
+        constructor(message, status, payload) {
+            super(message);
+            this.name = 'ApiError';
+            this.status = status || 0;
+            this.payload = payload || null;
         }
-        
-        const response = await fetch(url, options);
-        
+    }
+
+    function tr(key, params) {
+        if (window.I18n && typeof window.I18n.t === 'function') {
+            return window.I18n.t(key, params);
+        }
+        return key;
+    }
+
+    function csrfToken() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? (meta.getAttribute('content') || '') : '';
+    }
+
+    function buildUrl(action, params) {
+        var url = new URL('api.php', window.location.href);
+        url.searchParams.set('action', action);
+        if (params) {
+            Object.keys(params).forEach(function (key) {
+                var value = params[key];
+                if (value !== undefined && value !== null) {
+                    url.searchParams.set(key, String(value));
+                }
+            });
+        }
+        return url.toString();
+    }
+
+    async function request(action, options) {
+        var opts = options || {};
+        var method = (opts.method || 'GET').toUpperCase();
+        var params = opts.params || null;
+        var data = opts.data !== undefined ? opts.data : null;
+
+        var headers = { 'Accept': 'application/json' };
+        var init = {
+            method: method,
+            headers: headers,
+            credentials: 'same-origin',
+            cache: 'no-store'
+        };
+
+        if (method !== 'GET' && method !== 'HEAD') {
+            headers['X-CSRF-Token'] = csrfToken();
+            if (data !== null) {
+                headers['Content-Type'] = 'application/json';
+                init.body = JSON.stringify(data);
+            }
+        }
+
+        var response;
         try {
-            const data = await response.json();
-            
-            // Manejo de errores comunes
-            if (response.status === 401) {
-                App.logout();
-                return { error: true, message: 'Sesión expirada', statusCode: 401};
-            }
-            
-            if (response.ok) return data;
-            
-            // Error del servidor
-            if (data.status === 'error') {
-                throw new Error(data.message || 'Error en la API');
-            }
-            
-            return data;
-        } catch (error) {
-            if (options.throwOnError) {
-                throw error;
-            }
-            return { error: true, message: error.message, statusCode: response.status };
+            response = await fetch(buildUrl(action, params), init);
+        } catch (networkError) {
+            throw new ApiError(tr('js.network_error'), 0, null);
         }
-    },
-    
-    /**
-     * Autenticación
-     */
-    async login(email, password) {
-        const data = await this.request({
-            method: 'POST',
-            url: '/api.php?action=login',
-            body: JSON.stringify({ email, password })
-        });
-        
-        if (data.status === 'success') {
-            // Guardar token en localStorage
-            this.token = data.user.token || null;
-            return true;
-        }
-        
-        return false;
-    },
-    
-    /**
-     * Logout del servidor
-     */
-    async logout() {
-        await this.request({
-            method: 'POST',
-            url: '/api.php?action=logout'
-        });
-        
-        // Limpieza local
-        localStorage.removeItem('app-token');
-        sessionStorage.clear();
-    },
-    
-    /**
-     * Obtenido perfil del usuario actual
-     */
-    async getProfile() {
-        const response = await this.request({
-            method: 'POST',
-            url: '/api.php?action=get_profile'
-        });
-        
-        if (response.status === 'success') return response.user;
-        return null;
-    },
-    
-    /**
-     * Cambiar modo de aprendizaje del usuario
-     */
-    async updateUserMode(userId, mode, lock = false) {
-        const data = await this.request({
-            method: 'PATCH',
-            url: '/api.php?action=user_mode',
-            body: JSON.stringify({ user_id: userId, mode, lock })
-        });
-        
-        if (data.status === 'success') return true;
-        return false;
-    },
-    
-    /**
-     * Standup diario
-     */
-    async postDailyCheckin(user_id, yesterday_text, today_text, blocker_text = null) {
-        const data = await this.request({
-            method: 'POST',
-            url: '/api.php?action=daily_checkin',
-            body: JSON.stringify({ 
-                user_id, 
-                yesterday_text, 
-                today_text, 
-                blocker_text 
-            })
-        });
-        
-        if (data.status === 'success' || data.status === 'created') {
-            return true;
-        }
-        return false;
-    },
-    
-    /**
-     * Obtener checkin diario actual del usuario
-     */
-    async getDailyCheckin(user_id) {
-        const data = await this.request({
-            method: 'GET',
-            url: '/api.php?action=get_daily_checkin'
-        });
-        
-        if (data.status === 'success') return data.checkin;
-        return null;
-    },
-    
-    /**
-     * Gestión de tickets
-     */
-    async getTickets(filters = {}) {
-        const params = new URLSearchParams();
-        
-        Object.keys(filters).forEach(key => {
-            if (filters[key] !== undefined) {
-                params.append(key, filters[key]);
-            }
-        });
-        
-        const url = filters.page ? `/api.php?action=tickets?page=${parseInt(filters.page)}` : '/api.php?action=tickets';
-        
-        const response = await this.request({
-            method: 'GET',
-            url: url + '?' + params.toString(),
-            body: null,
-            headers: {}
-        });
-        
-        if (response.status === 'success' || response.type === 'array') {
-            return response.items;
-        }
-        return [];
-    },
-    
-    async createTicket() { /* TODO */ },
-    async updateTicket(ticketId) { /* TODO */ },
-    async closeDay(user_id, ticket_ids = []) { /* TODO */ }
-};
 
-// Exportar globally para acceso en otros módulos
-window.API = API;
+        var text = await response.text();
+        var payload = null;
+        if (text !== '') {
+            try { payload = JSON.parse(text); } catch (parseError) { payload = null; }
+        }
+
+        if (!response.ok || !payload || payload.status !== 'success') {
+            var message = (payload && typeof payload.message === 'string' && payload.message !== '')
+                ? payload.message
+                : tr('js.http_error', { status: response.status });
+            throw new ApiError(message, response.status, payload);
+        }
+
+        return payload;
+    }
+
+    window.ApiError = ApiError;
+    window.Api = Object.freeze({
+        bootstrap: function () {
+            return request('bootstrap').then(function (res) { return res.data; });
+        },
+        setMode: function (mode, userId, lock) {
+            var data = { mode: mode };
+            if (userId !== null && userId !== undefined) data.user_id = userId;
+            if (typeof lock === 'boolean') data.lock = lock;
+            return request('set_mode', { method: 'POST', data: data });
+        },
+        createTicket: function (payload) {
+            return request('create_ticket', { method: 'POST', data: payload });
+        },
+        updateTicket: function (payload) {
+            return request('update_ticket', { method: 'POST', data: payload });
+        },
+        dailyCheckin: function (payload) {
+            return request('daily_checkin', { method: 'POST', data: payload });
+        },
+        closeDay: function () {
+            return request('close_day', { method: 'POST', data: {} });
+        },
+        createCommit: function (payload) {
+            return request('create_commit', { method: 'POST', data: payload });
+        },
+        syncCommit: function (id) {
+            return request('sync_commit', { method: 'POST', data: { id: id } });
+        },
+        createPr: function (payload) {
+            return request('create_pr', { method: 'POST', data: payload });
+        },
+        updatePr: function (id, status) {
+            return request('update_pr', { method: 'POST', data: { id: id, status: status } });
+        },
+        messages: function (channel) {
+            return request('messages', { params: { channel: channel } });
+        },
+        sendMessage: function (channel, body) {
+            return request('send_message', { method: 'POST', data: { channel: channel, body: body } });
+        },
+        logout: function () {
+            return request('logout', { method: 'POST', data: {} });
+        }
+    });
+})();

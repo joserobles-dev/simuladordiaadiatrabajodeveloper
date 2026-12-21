@@ -1,0 +1,54 @@
+name: simulador-fullstack
+
+services:
+  web:
+    build:
+      context: .
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.5}
+    image: simulador-fullstack-php:${PHP_VERSION:-8.5}
+    container_name: simulador-web
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:80"
+    environment:
+      MODE: development
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-simudor}
+      DB_USER: ${DB_USER:-simulador}
+      DB_PASS: ${DB_PASS:-simulador_pass}
+    volumes:
+      - ./:/var/www/html/simuladordiaadiatrabajodeveloper
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - simulador
+
+  db:
+    image: mariadb:11.4
+    container_name: simulador-db
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-simudor}
+      MARIADB_USER: ${DB_USER:-simulador}
+      MARIADB_PASSWORD: ${DB_PASS:-simulador_pass}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASS:-root_pass_change_me}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./app/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./docker/mysql/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - simulador
+
+volumes:
+  db_data:
+
+networks:
+  simulador:

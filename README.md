@@ -1,431 +1,138 @@
-# 🚀 Simulador de Equipo Fullstack v1.0
+# Simulador de Equipo Fullstack
 
-## Descripción
-Simulador interactivo del flujo de trabajo **Agile/Scrum** completo para estudiantes que aprenden a trabajar en equipos fullstack (frontend, backend, QA, tech lead, product owner).
+Simulador de aula para practicar el flujo **Agile/Scrum** de un equipo fullstack: standup diario, tablero Kanban, ramas y commits locales, Pull Requests, chat de equipo, modo guiado/libre y cierre de jornada.
 
-Similar conceptualmente a herramientas como:
-- Classroom OS (cdmon)
-- Simulators educativos Agile/DevOps
+El proyecto está portabilizado para funcionar igual en la raíz de un dominio o en un subdirectorio, como `https://puntomalgratdemar.com/simuladordiaadiatrabajodeveloper/`, y mantiene una estética editorial propia (papel `#F4F1EA`, tinta `#16171A`, acento `#1E6B52`).
 
-## 📁 Estructura del Proyecto
+La interfaz está disponible en **catalán (idioma principal y por defecto), castellano e inglés**: portada, acceso, panel, mensajes del servidor, errores de JavaScript y selector de idioma persistente.
 
-```
-simuladordiaadiatrabajodeveloper/
-├── app/
-│   ├── public/                    # Frontend + API REST
-│   │   ├── assets/
-│   │   │   ├── css/app.css       # Estilos responsivos
-│   │   │   ├── js/
-│   │   │   │   ├── compat.js     # ECMAScript 2026 compatibility layer
-│   │   │   │   ├── app.js         # Main app state manager
-│   │   │   │   ├── api.js         # API client
-│   │   │   │   ├── guided-mode.js # Modo guiado por alumno
-│   │   │   └── main.js            # Entry point
-│   │   ├── index.php              # Dashboard principal
-│   │   ├── login.php              # Login form
-│   │   ├── api.php                # REST API endpoints
-│   │   └── init_users.php         # Inicializar usuarios de ejemplo
-│   ├── src/                       # Backend PHP + lógica
-│   │   ├── config.php             # Configuración del proyecto
-│   │   ├── db.php                 # Connection PDO singleton
-│   │   ├── bootstrap.php          # Helper functions (getUserSessionData)
-│   │   └── ...                    # Más módulos...
-│   └── sql/
-│       └── schema.sql             # MySQL/MariaDB 8.0+ schema
-└── README.md                       # Esta documentación
-```
+## Puesta en marcha rápida
 
-## 🎯 Características Principales
+### Docker (recomendado)
 
-### ✨ Módulos y Funciones Clave:
-
-1. **👤 Autenticación** (PHP + bcrypt)
-   - Login con email/password
-   - Tokens en sesión (`$_SESSION`)
-   - Protección de rutas API
-
-2. **♿ Modo Guiado vs Libre** (ECMAScript 2026)
-   - **Modo Guiado**: Avanza paso a paso según reglas predefinidas
-   - **Modo Libre**: El usuario decide la acción
-   - Restricciones controladas por el profesor (`mode_locked_by_teacher`)
-
-3. **📋 Tickets/PRs (Kanban)**
-   - Gestión de tickets assignados
-   - Creación y actualización de Pull Requests
-   - Validaciones según reglas semánticas
-
-4. **💾 Base de Datos** (MariaDB 8.0+)
-   - Tabla `users`: info del profesor/alumno, roles
-   - Tabla `tickets`: lista de tareas pendientes
-   - `daily_checkins`: Standup diario de cada alumno
-
-## 🛠️ Instalación y Ejemplo
-
-### Paso 1: Inicializar Base de Datos
-
-```bash
-mysql -u root -p simudor
-source sql/schema.sql
-exit
-```
-
-O desde el proyecto:
+Requisitos: Docker Desktop en marcha.
 
 ```powershell
-C:/Users/jrobl/Desktop/proyectos2027/simuladordiaadiatrabajodeveloper > app/public/init_users.php
+Copy-Item .env.example .env   # opcional: cambia puertos, credenciales y versión de PHP
+docker compose up -d --build
 ```
 
-Esto creará usuarios por defecto como:
-- **DevJuan** (`juan.dev@empresa.com`) - rol: `frontend`, mode: `guided`
-- Usuario backend, QA, tech lead, product owner... (puedes añadir más)
+- Portada: <http://localhost:8080/simuladordiaadiatrabajodeveloper/>
+- Panel: <http://localhost:8080/simuladordiaadiatrabajodeveloper/app/public/login.php>
 
-### Paso 2: Configurar Proyecto
+La imagen usa por defecto `php:8.5-apache` con `pdo_mysql`; se puede cambiar a PHP 8.6 con `PHP_VERSION=8.6` en `.env`. La base de datos es MariaDB 11.4 y se inicializa sola con `app/sql/schema.sql` y `docker/mysql/seed.sql`.
 
-El archivo `config.php` debe tener:
+Cuentas de ejemplo (solo entorno local):
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Docente | `admin@alumno.com` | `admin123` |
+| Alumno (guiado) | `juan.perez@alumno.com` | `juan123` |
+| Alumno (guiado) | `juan.dev@empresa.com` | `devJuanPass` |
+
+Para reiniciar la base de datos desde cero: `docker compose down -v && docker compose up -d --build`.
+
+### Hosting compartido (cdmon u otro Apache + PHP)
+
+1. Sube el proyecto a `public_html/simuladordiaadiatrabajodeveloper/`.
+2. Selecciona PHP **8.5 o 8.6** para ese dominio/subdirectorio.
+3. Crea la base de datos y el usuario MySQL/MariaDB en el panel.
+4. Importa `app/sql/schema.sql` desde phpMyAdmin. No importes `docker/mysql/seed.sql` en producción salvo que quieras una demo controlada.
+5. Configura las credenciales con variables de entorno o creando `app/src/config.local.php` (no versionado):
 
 ```php
 <?php
-// app/src/config.php
 return [
-    'appName' => 'Simulador de Equipo Fullstack',
-    'dbHost' => getenv('DB_HOST') ?? 'localhost',
-    'dbName' => 'simudor',
-    'dbUser' => getenv('DB_USER') ?? 'root',
-    'dbPass' => getenv('DB_PASS') ?? '',
+    'environment' => 'production',
+    'db' => [
+        'host' => 'localhost',
+        'port' => 3306,
+        'name' => 'tu_base_de_datos',
+        'user' => 'tu_usuario',
+        'pass' => 'tu_contraseña',
+    ],
 ];
 ```
 
-### Paso 3: Iniciar Servidor PHP (comandos para servidor Apache/php-fpm)
+6. Entra en `https://tu-dominio/simuladordiaadiatrabajodeveloper/`.
 
-Cambia la configuración del `php.ini` o usa el servicio en Windows Service:
+Los pasos detallados, la lista de comprobación de producción y las reglas equivalentes para Nginx están en [`DESPLIEGUE.md`](DESPLIEGUE.md).
 
-- Asegúrate que `allow_url_fopen = On` y `pdo.allow_persistent = On`
-- Verifica que la ruta al script se pueda acceder desde web (`http://localhost/...`)
+## Para personas que no programan
 
-### Paso 4: Iniciar Navegador (cargado automáticamente)
+El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_USO.md): explica el problema que resuelve el simulador, para qué sirve, cómo ayuda al alumnado, al profesorado y a personas visitantes o responsables del centro, el recorrido guiado paso a paso, los roles, un glosario y preguntas frecuentes.
 
-El dashboard en `/app/public/index.php`:
-1. Abre un navegador
-2. Redirige automáticamente a **Login** si no hay sesión activa
-3. Poner email `juan.dev@empresa.com` y contraseña `devJuanPass`
-4. Iniciar sesión → redirigir al Dashboard (`dashboard` tab)
+## Qué incluye
 
-Desde aquí puedes probar:
-- **Tablero**: ver tickets asignados
-- **Tickets**: ver/crear nuevos tickets
-- **Chat**: chat del equipo fullstack
-- **Standup diario**: registrar avance del día
-- **Abrir PR**: validaciones de código semánticista
+- **Portada editorial** (`app/public/inicio.html`) servida por el `index.php` raíz con CSP por `nonce`, `<base>` dinámico y demostración local-first del motor guiado/libre y de la cola de commits. Totalmente traducida y con selector de idioma.
+- **Acceso** (`app/public/login.php`) con formulario accesible, selector de idioma, cuentas demo plegables solo en entorno local y feedback de errores.
+- **Panel** (`app/public/index.php`) con siete vistas: Resumen, Tablero, Standup diario, Commits y PRs, Chat del equipo, Equipo y modo, y Cierre de jornada.
+- **API REST JSON** (`app/public/api.php`) con PDO y consultas preparadas, CSRF, control de permisos, validación en servidor, límite de intentos de login y respuestas traducidas al idioma activo.
+- **Backend** (`app/src/`) sin frameworks: configuración por entorno, conexión PDO única, helpers de validación, autenticación con `password_hash`/`password_verify`, sesiones estrictas e i18n (`i18n.php` + diccionarios en `src/lang/`).
+- **Base de datos** (`app/sql/schema.sql`): usuarios, sprints, tickets, standups, commits locales, Pull Requests, mensajes, despliegues, wiki/ADR y retrospectiva.
+- **Frontend vanilla** (`app/public/assets/`): sin CDN ni Bundler, DOM construido con `textContent`, formularios nativos accesibles, CSS con foco visible, contraste AA y reflow hasta 320 px, y `i18n.js` con los diccionarios de catalán, castellano e inglés.
 
-## 🔧 Estructura Frontend (JavaScript)
+## Multidioma
 
-### Compatibilidad ECMAScript 2026 (`compat.js`)
+- **Idiomas**: catalán (`ca`, principal y por defecto), castellano (`es`) e inglés (`en`).
+- **Resolución del idioma** (`app/src/i18n.php`): parámetro válido `?lang=ca|es|en` → cookie `simulador_lang` → idioma guardado en sesión → catalán por defecto.
+- **Persistencia**: al cambiar de idioma desde el selector se guarda en cookie (`path=/`) y en sesión, de modo que se mantiene al pasar de la portada al acceso y al panel.
+- **Selector**: `CA · ES · EN` en la portada, el acceso y el panel, con `aria-current`, `lang` y `hreflang` correctos.
+- **Traducción del servidor**: `t()` / `te()` en PHP para títulos, textos, mensajes de la API, validaciones y errores.
+- **Traducción del navegador**: `app/public/assets/js/i18n.js` expone `window.I18n.t(key, params)`; `app.js`, `api.js` y `login.js` traducen textos dinámicos, errores de red y formatos de fecha según el `lang` del documento.
+- **Al añadir o cambiar textos**: actualiza los tres archivos `app/src/lang/{ca,es,en}.php` y regenera `app/public/assets/js/i18n.js` con el mismo contenido de los diccionarios. Los archivos PHP de idioma son UTF-8 sin BOM.
 
-```javascript
-const Compat = {
-    // Detectar soporte en navegadores antiguos
-    Array.prototype.with: fn,
-    Map.prototype.getOrInsert: fn,
-    Math.sumPrecise: fn,
-    Uint8Array.prototype.toBase64: fn,
-    Error.isError: fn,
-};
+## Estructura
 
-// Exponible globalmente para todos los módulos
-window.Compat = Compat;
+```text
+.
+├── index.php                     # Entrada pública: sirve la portada con CSP nonce, <base> e i18n
+├── .htaccess                     # Bloqueo de directorios internos, docs y cabeceras de seguridad
+├── Dockerfile / docker-compose.yml
+├── docker/                       # Apache, php.ini y seed de desarrollo
+├── app/
+│   ├── src/                      # config, db, helpers, bootstrap, auth, i18n (no accesible por web)
+│   │   └── lang/                 # Diccionarios ca.php, es.php, en.php
+│   ├── sql/schema.sql            # Esquema MySQL/MariaDB
+│   └── public/
+│       ├── inicio.html           # Portada (se sirve a través de index.php)
+│       ├── login.php             # Acceso
+│       ├── index.php             # Panel protegido
+│       ├── api.php               # API JSON
+│       └── assets/               # css/app.css, css/auth.css, js/i18n.js, js/api.js, js/app.js, js/login.js
+├── MANUAL_DE_USO.md              # Manual en lenguaje sencillo para personas no programadoras
+├── DESPLIEGUE.md                 # Docker, hosting y checklist de producción
+├── SEGURIDAD_Y_ACCESIBILIDAD.md  # Controles OWASP y WCAG 2.2 AA
+├── LICENSE
+└── README.md
 ```
 
-### Main Application (`app.js`)
+## Flujo del modo guiado
 
-```javascript
-const App = {
-    state: {},
-    
-    // Cargar perfil actual de usuario desde backend
-    async loadUserSession() {
-        const res = await fetch('/app/public/api.php?action=get_profile', {
-            method: 'POST'
-        });
-        const data = await res.json();
-        
-        if (data.status === 'success') {
-            // Guardar datos en state global
-            this.state.user = data.user;
-        }
-    },
-    
-    // Manejar tab activo
-    async changeActiveTab(page) {
-        document.querySelectorAll('.tab-link').forEach(link => 
-            link.classList.remove('active')
-        );
-        
-        const active = document.querySelector(`.tab-link[data-page="${page}"]`);
-        if (active) active.classList.add('active');
-        
-        // Ejecutar handlers de página
-        App.setupPageHandlers(page);
-    }
-};
-```
+1. **Standup diario** (`daily_checkin`): obligatorio antes de mover tickets.
+2. **Elegir ticket** (`update_ticket`): el alumno se asigna un ticket y lo mueve a «En curso» o «En revisión».
+3. **Rama y commit** (`create_commit`): la rama debe seguir `feat|fix|docs|refactor|test/T-204-descripcion`.
+4. **Pull Request** (`create_pr`): se abre una PR interna desde la rama de trabajo.
+5. **Cierre de jornada** (`close_day`): disponible al completar la ruta.
 
-### Módulo API (`api.js`)
+El docente puede cambiar el modo de cualquier alumno y bloquear o desbloquear el cambio de modo (`set_mode`). En modo libre no se exige el orden anterior.
 
-```javascript
-const API = {
-    baseUrl: window.location.pathname.split('app')[0] || '/',
-    
-    // Autenticación de login
-    async login(email, password) {
-        const res = await fetch('/app/public/api.php?action=login', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ email, password })
-        });
-        const data = await res.json();
-        
-        if (data.status === 'success') {
-            // Guardar token en LocalStorage para futuras peticiones
-            localStorage.setItem('app-token', data.user.token);
-            return true;
-        }
-        return false;
-    },
-    
-    // Obtenido perfil del usuario actual activo
-    async getProfile() {
-        const res = await fetch('/app/public/api.php?action=get_profile', {method: 'POST'});
-        const data = await res.json();
-        
-        if (data.status === 'success') return data.user;
-        return null;
-    }
-};
-```
+## Seguridad y accesibilidad
 
-### Módulo guiado (`guided-mode.js`)
+Resumen de lo aplicado (detalle y checklist en [`SEGURIDAD_Y_ACCESIBILIDAD.md`](SEGURIDAD_Y_ACCESIBILIDAD.md)):
 
-Control de flujo del progreso del alumno:
+- Consultas preparadas reales (`PDO::ATTR_EMULATE_PREPARES => false`) y validación de tipos/longitudes en servidor.
+- CSRF en todas las mutaciones (cabecera `X-CSRF-Token` o campo `csrf_token`) y rotación del token al iniciar sesión.
+- Cookies de sesión `HttpOnly`, `SameSite=Lax`, `Secure` bajo HTTPS y `path` limitado al directorio público de la app.
+- CSP estricta: `'self'` en login/panel/API y `nonce` por petición para la portada; sin `unsafe-inline`, sin CDNs.
+- Cabeceras `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-*` y HSTS en HTTPS.
+- Rate limit de login por sesión e IP+email, mensajes de error genéricos y `display_errors` desactivado.
+- Scripts legados `install.php` e `init_users.php` desactivados para web (solo ayuda CLI) y bloqueados por `.htaccess`.
+- WCAG 2.2 AA: skip link, landmarks, jerarquía de encabezados, foco visible, errores con `role="alert"`, estados con `aria-live`, `aria-current`, `lang`/`hreflang` en el selector de idioma, objetivos táctiles de al menos 44 px, `prefers-reduced-motion` y reflow sin scroll horizontal a 320 px.
 
-```javascript
-const GuidedMode = {
-    currentStep: null, // 'daily', 'pick_ticket', 'create_branch', etc.
-    
-    getDailyStep() {
-        const step = App.state.daily_step || 'daily';
-        
-        // En modo guiado, seguir pasos predefinidos; en libre, mantener paso actual
-        return this.currentStep === 'guided' ? step : App.state.daily_step;
-    },
-    
-    validateStep(step) {
-        // Comprobar restricciones según rol y modo actual
-        if (this.currentStep === 'free') {
-            // Mínimo: solo puede cerrar día si completó todo para la jornada
-            return true; // Paso válido en modo libre
-        }
-        
-        // En modo guiado, validación estricta según patrón de flujo predefinido
-        switch(step) {
-            case 'daily': 
-                return true;
-            case 'pick_ticket':
-                return true; // Si asignado al rol o es ticket personal
-            case 'create_branch':
-                return this.validateBranchName(); // Validar patrón semántico
-            case 'open_pr':
-                return this.validatePRRequirements();
-            default:
-                return false;
-        }
-    },
-    
-    validateBranchName() {
-        const field = document.querySelector('[data-branch-name]');
-        const pattern = /^(feat|fix|docs|refactor|test)/;
-        
-        if (!field || !field.value) return false;
-        
-        if (!pattern.test(field.value)) {
-            alert('El nombre de rama debe seguir el patrón: feat/TICKET-descripcion');
-            return false;
-        }
-        
-        return true;
-    },
-    
-    // Toggle entre modo guiado y libre (solo si profesor no bloqueó)
-    toggleLearningMode() {
-        const newMode = this.currentStep === 'guided' ? 'free' : 'guided';
-        
-        if (App.state.modeLocked) {
-            alert('No puedes cambiar el modo porque ha sido bloqueado por el profesor.');
-            return false;
-        }
-        
-        App.updateUserMode(App.state.user.id, newMode);
-    }
-};
-```
+## Notas de desarrollo
 
-## 🗄️ Schema Database (MariaDB 8.0+)
-
-### Tabla `users`
-
-| Column | Type | Description |
-|--------|------|-------------|
-| `id` | INT UNSIGNED AUTO_INCREMENT | PK |
-| `name` | VARCHAR(100) | Nombre del usuario real |
-| `email` | VARCHAR(160) UNIQUE | Email único |
-| `password_hash` | VARCHAR(255) | Hash bcrypt de contraseña |
-| `sprint_role` | ENUM('teacher', 'product_owner', 'tech_lead', 'frontend', 'backend', 'qa') | Rol en sprint |
-| `learning_mode` | ENUM('guided', 'free') | Modo guiado/libre |
-| `mode_locked_by_teacher` | TINYINT(1) | Restricción docente |
-| `daily_step` | ENUM('daily', 'pick_ticket', ... 'completed') | Progreso actual del alumno |
-| `created_at` | DATETIME | Hora de registro |
-
-### Tabla `tickets`
-
-| Column | Type | Description |
-|--------|------|-------------|
-| `id` | INT UNSIGNED AUTO_INCREMENT | PK |
-| `code` | VARCHAR(10) UNIQUE | Código ticket (T-XXXXXX) |
-| `title` | VARCHAR(255) | Título de tarea |
-| `description` | TEXT | Descripción |
-| `assignee_id` | INT | ID del usuario asignado |
-
-## 🔐 Autenticación PHP (PHP PDO + bcrypt)
-
-### Archivo `api.php`:
-
-```php
-<?php
-header('Content-Type: application/json');
-
-require_once 'src/config.php';
-require_once 'src/db.php';
-require_once 'src/bootstrap.php'; // Funciones de autenticación
-
-$action = $_POST['action'] ?? '';
-$method = $_SERVER['REQUEST_METHOD'];
-$user = getUserSessionData(); // Comprobar sesión, retorna usuario o null
-
-http_response_code(200); // Por defecto OK
-
-switch ($action) {
-    case 'login':
-        if ($method === 'POST') {
-            try {
-                $email = $_POST['email'] ?? '';
-                $password = $_POST['password'] ?? '';
-                
-                if (empty($email) || empty($password)) {
-                    http_response_code(400);
-                    echo json_encode([
-                        'status' => 'error', 
-                        'message' => 'Email y contraseña son obligatorios.'
-                    ]);
-                    break;
-                }
-                
-                // Buscar usuario en base de datos
-                $stmt = DB::pdo->prepare("SELECT * FROM users WHERE email = ? LIMIT 1");
-                $result = $stmt->execute([$email]);
-                $row = $result->fetch(PDO::FETCH_ASSOC);
-                
-                if (empty($row)) {
-                    http_response_code(404);
-                    echo json_encode([
-                        'status' => 'error', 
-                        'message' => 'Usuario no encontrado.'
-                    ]);
-                    break;
-                }
-                
-                // Verificar Password Hash en BCrypt (PHP's password_hash())
-                $passwordHash = password_verify($password, $row['password_hash']);
-                
-                if ($passwordHash) {
-                    http_response_code(200);
-                    echo json_encode([
-                        'status' => 'success', 
-                        'user' => [
-                            'id' => (int)$row['id'],
-                            'name' => $row['name'],
-                            'email' => $row['email'],
-                            'sprint_role' => $row['sprint_role'],
-                            'learning_mode' => $row['learning_mode'],
-                            'mode_locked_by_teacher' => (int)$row['mode_locked_by_teacher'],
-                            'daily_step' => $row['daily_step'],
-                        ]
-                    ]);
-                    break;
-                }
-                
-                http_response_code(401);
-                echo json_encode([
-                    'status' => 'error', 
-                    'message' => 'Contraseña incorrecta.'
-                ]);
-                break;
-            } catch (Exception $e) {
-                http_response_code(500);
-                echo json_encode([
-                    'status' => 'error', 
-                    'message' => 'Error de autenticación del servidor.'
-                ]);
-                break;
-            }
-        }
-        break; // FIN CASE 'login'
-        
-    case 'get_profile':
-        if (isset($user)) {
-            http_response_code(200);
-            echo json_encode([
-                'status' => 'success', 
-                'user' => $user
-            ]);
-            break;
-        } else {
-            http_response_code(401);
-            echo json_encode([
-                'status' => 'error', 
-                'message' => 'Sesión no iniciada.'
-            ]);
-            break;
-        }
-        break; // FIN CASE 'get_profile'
-        
-    // ... más cases (case 'tickets', case 'create_pr', etc.)
-}
-
-// Fallback por defecto / error si acción inválida
-http_response_code(500);
-echo json_encode([
-    'status' => 'error', 
-    'message' => 'Acción no soportada o API desconocida.'
-]);
-?>
-```
-
-## 🌟 Próximas Mejoras (v2.0)
-
-- [ ] **GitHub Integration**: Conexión real con GitHub API para repositorios y commits
-- [ ] **Notificaciones en tiempo real** (Socket.io/Server-Sent events)
-- [ ] **Migrations de base de datos** automáticas
-- [ ] **Dashboard de analíticas** por profesor/administrador
-- [ ] **Importación/exportación** proyectos completas
-- [ ] **Sprints múltiples** - soporte para sprints consecutivas
-
-## 📧 Contacto & Soporte
-
-Proyecto desarrollado con:
-- PHP 8.x + MariaDB 8.0+ (o MySQL 8.0+)
-- ECMAScript 2026 (compatibility layer)
-- Ollama/Qwen3.5:4b en backend para lógica compleja (opcional)
-
----
-
-**¡Bienvenido al Simulador de Equipo Fullstack!** 🎉  
-Comienza aprendiendo desde el primer día con **modo guiado**.
+- PHP de XAMPP (8.2) sirve para lint/pruebas locales básicas, pero el entorno de referencia es Docker con PHP 8.5/8.6.
+- No uses `app/public/install.php` ni `app/public/init_users.php` desde el navegador: están bloqueados y ya no crean usuarios.
+- Si cambias el esquema, actualiza `app/sql/schema.sql` y, si afecta a la demo, `docker/mysql/seed.sql`.
+- Si cambias textos de interfaz, actualiza los tres diccionarios de `app/src/lang/` y regenera `app/public/assets/js/i18n.js`.

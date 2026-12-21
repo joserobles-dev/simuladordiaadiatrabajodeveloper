@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="{{html_lang}}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{t:meta.landing_title}}</title>
+<meta name="description" content="{{t:meta.landing_desc}}">
+<style>
+    :root {
+        --paper: #F4F1EA;
+        --ink: #16171A;
+        --ink-soft: #403F3B;
+        --rule: #CFCAC0;
+        --rule-soft: #E0DBD1;
+        --accent: #1E6B52;
+        --accent-wash: #E2ECE5;
+        --neutral: #5C574F;
+
+        --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+        --font-sans: "Bahnschrift", "Avenir Next", "Century Gothic", "Trebuchet MS", "Segoe UI", sans-serif;
+        --font-mono: "Cascadia Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+        --margin: clamp(1.1rem, 4.2vw, 4.75rem);
+        --gap: clamp(1rem, 2.2vw, 2.25rem);
+        --maxw: 1380px;
+        --t: 150ms cubic-bezier(.2, .7, .2, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: 1rem;
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+    }
+
+    ::selection { background: var(--accent); color: #fff; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    a, button, label { -webkit-tap-highlight-color: transparent; }
+
+    .shell {
+        width: calc(100% - var(--margin) * 2);
+        max-width: var(--maxw);
+        margin-inline: auto;
+    }
+
+    .mono {
+        font-family: var(--font-mono);
+        font-size: .7rem;
+        letter-spacing: .07em;
+        text-transform: uppercase;
+    }
+
+    .skip-link {
+        position: absolute;
+        left: -9999px;
+        top: 0;
+        z-index: 20;
+        background: var(--ink);
+        color: var(--paper);
+        padding: .6rem .85rem;
+        font-family: var(--font-mono);
+        font-size: .72rem;
+        text-decoration: none;
+    }
+    .skip-link:focus { left: var(--margin); top: .7rem; }
+
+    /* ---------- Cabecera tipo cabecera de revista técnica ---------- */
+    .masthead { border-bottom: 1px solid var(--ink); }
+    .masthead .shell {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        padding-block: .85rem;
+    }
+    .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: .65rem;
+        color: var(--ink);
+        text-decoration: none;
+        font-weight: 700;
+        letter-spacing: -.01em;
+        font-size: .95rem;
+    }
+    .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 1.7rem;
+        height: 1.7rem;
+        background: var(--ink);
+        color: var(--paper);
+        border: 1px solid var(--ink);
+        font-family: var(--font-mono);
+        font-size: .64rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        flex: none;
+    }
+    .masthead-meta {
+        display: flex;
+        gap: 1.2rem;
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: .64rem;
+    }
+    .masthead-right {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: .85rem 1.1rem;
+        flex-wrap: wrap;
+    }
+    .lang-switch {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid var(--ink);
+    }
+    .lang-switch a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 2.5rem;
+        min-height: 2.2rem;
+        padding: .25rem .45rem;
+        color: var(--ink);
+        font-family: var(--font-mono);
+        font-size: .62rem;
+        font-weight: 600;
+        letter-spacing: .06em;
+        text-decoration: none;
+        border-left: 1px solid var(--rule);
+        transition: background-color var(--t), color var(--t);
+    }
+    .lang-switch a:first-child { border-left: 0; }
+    .lang-switch a:hover { background: var(--rule-soft); }
+    .lang-switch a[aria-current="true"] { background: var(--ink); color: var(--paper); }
+
+    .ruler {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        column-gap: var(--gap);
+        padding-top: .5rem;
+    }
+    .ruler span {
+        font-family: var(--font-mono);
+        font-size: .58rem;
+        letter-spacing: .04em;
+        color: var(--neutral);
+        border-left: 1px solid var(--rule);
+        padding: .12rem 0 .3rem .32rem;
+        line-height: 1;
+    }
+
+    /* ---------- Botones ---------- */
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.1rem;
+        min-height: 2.9rem;
+        padding: .68rem 1rem;
+        border: 1px solid var(--ink);
+        border-radius: 0;
+        background: transparent;
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: .9rem;
+        font-weight: 700;
+        letter-spacing: .01em;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background-color var(--t), color var(--t), border-color var(--t);
+    }
+    .btn .arrow {
+        font-family: var(--font-mono);
+        font-size: .95rem;
+        line-height: 1;
+        font-weight: 400;
+    }
+    .btn-primary { background: var(--ink); color: var(--paper); }
+    .btn-primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-ghost:hover { background: var(--ink); color: var(--paper); }
+
+    /* ---------- Apertura asimétrica 7/5 ---------- */
+    .hero-copy,
+    .hero-panel { min-width: 0; }
+    .hero .grid {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        column-gap: var(--gap);
+    }
+    .hero-copy {
+        grid-column: 1 / span 7;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: clamp(2.2rem, 4.8vw, 4.6rem) var(--gap) clamp(2.3rem, 4.8vw, 4.2rem) 0;
+    }
+    .hero-panel {
+        grid-column: 8 / span 5;
+        border-left: 1px solid var(--rule);
+        padding: clamp(1.6rem, 3vw, 2.6rem) 0 clamp(2rem, 4vw, 3rem) var(--gap);
+    }
+    .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        margin: 0 0 clamp(1.2rem, 2.4vw, 2rem);
+        font-family: var(--font-mono);
+        font-size: .68rem;
+        letter-spacing: .09em;
+        text-transform: uppercase;
+        color: var(--accent);
+    }
+    .eyebrow::before {
+        content: "";
+        width: 2.2rem;
+        height: 1px;
+        background: var(--accent);
+        flex: none;
+    }
+    h1 {
+        margin: 0 0 clamp(1.25rem, 2.4vw, 1.9rem);
+        max-width: 13ch;
+        font-family: var(--font-serif);
+        font-weight: 500;
+        font-size: clamp(2.35rem, 5.2vw, 4.85rem);
+        line-height: .98;
+        letter-spacing: -.025em;
+        text-wrap: balance;
+    }
+    h1 em { font-style: italic; color: var(--accent); }
+    .hero-lead {
+        margin: 0 0 clamp(1.7rem, 3vw, 2.5rem);
+        max-width: 47ch;
+        color: var(--ink-soft);
+        font-size: clamp(1rem, 1.25vw, 1.12rem);
+        line-height: 1.62;
+    }
+    .access {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .7rem;
+        margin-bottom: .9rem;
+    }
+    .access-note { margin: 0; color: var(--neutral); font-size: .62rem; }
+    /* ---------- Panel de sesión de aula ---------- */
+    .session { border-top: 1px solid var(--ink); }
+    .session-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem .8rem;
+        flex-wrap: wrap;
+        padding-bottom: .7rem;
+        border-bottom: 1px solid var(--rule);
+    }
+    .fig { margin: 0; color: var(--neutral); font-size: .62rem; }
+    .p2p {
+        display: inline-flex;
+        align-items: center;
+        gap: .42rem;
+        margin: 0;
+        color: var(--accent);
+        font-size: .6rem;
+        letter-spacing: .04em;
+        white-space: nowrap;
+    }
+    .dot {
+        width: .42rem;
+        height: .42rem;
+        background: var(--accent);
+        display: inline-block;
+        flex: none;
+        animation: blink 2.4s steps(2, end) infinite;
+    }
+    @keyframes blink { 50% { opacity: .22; } }
+
+    .session-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: .3rem 1rem;
+        flex-wrap: wrap;
+        padding: .9rem 0 .65rem;
+    }
+    .session-title {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: 1.02rem;
+        font-weight: 700;
+        letter-spacing: -.01em;
+    }
+    .session-sub { margin: 0; color: var(--neutral); font-size: .6rem; }
+
+    .roles { display: flex; flex-wrap: wrap; gap: .32rem; }
+    .roles span {
+        font-family: var(--font-mono);
+        font-size: .6rem;
+        letter-spacing: .05em;
+        padding: .2rem .42rem;
+        border: 1px solid var(--rule);
+        color: var(--neutral);
+        white-space: nowrap;
+    }
+    .roles .role-active {
+        border-color: var(--ink);
+        color: var(--ink);
+        font-weight: 600;
+    }
+
+    /* Selector de modo: radios nativos, etiquetas tipo segmento */
+    .mode-control { border: 0; padding: 0; margin: .95rem 0 .85rem; min-width: 0; }
+    .mode-control legend {
+        padding: 0;
+        margin-bottom: .4rem;
+        color: var(--ink-soft);
+        font-size: .6rem;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+    .segmented {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border: 1px solid var(--ink);
+    }
+    .segmented input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+    }
+    .segmented label {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.65rem;
+        padding: .45rem .6rem;
+        color: var(--ink-soft);
+        font-size: .84rem;
+        font-weight: 700;
+        cursor: pointer;
+        user-select: none;
+        transition: background-color var(--t), color var(--t);
+    }
+    .segmented label:first-of-type { border-right: 1px solid var(--ink); }
+    .segmented label:hover { background: var(--rule-soft); }
+    .segmented input:checked + label { background: var(--ink); color: var(--paper); }
+    .segmented input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -4px; }
+
+    .mode-panel {
+        border-top: 1px solid var(--rule);
+        border-bottom: 1px solid var(--rule);
+        padding: .8rem 0 .9rem;
+    }
+    .step-view { animation: swap var(--t) both; }
+    .step-view[hidden] { display: none; }
+    @keyframes swap {
+        from { opacity: 0; transform: translateY(3px); }
+        to { opacity: 1; transform: none; }
+    }
+    .step-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem .8rem;
+        margin-bottom: .5rem;
+    }
+    .step-count { color: var(--accent); font-size: .64rem; font-weight: 600; }
+    .step-tag { color: var(--neutral); font-size: .58rem; }
+
+    .step-list, .open-list { list-style: none; margin: 0; padding: 0; }
+    .step-list li, .open-list li {
+        display: grid;
+        grid-template-columns: 2.4rem minmax(0, 1fr) auto;
+        gap: .3rem .55rem;
+        align-items: center;
+        padding: .34rem 0;
+        border-top: 1px solid var(--rule-soft);
+        font-size: .85rem;
+        color: var(--ink-soft);
+    }
+    .step-list li:last-child, .open-list li:last-child { border-bottom: 1px solid var(--rule-soft); }
+    .step-list .idx, .open-list .idx {
+        font-family: var(--font-mono);
+        font-size: .62rem;
+        letter-spacing: .02em;
+        color: var(--neutral);
+    }
+    .step-list .state, .open-list .state {
+        font-family: var(--font-mono);
+        font-size: .56rem;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: var(--neutral);
+        white-space: nowrap;
+    }
+    .step-list li.done { color: var(--neutral); }
+    .step-list li.done .idx { color: var(--accent); }
+    .step-list li.current { color: var(--ink); font-weight: 700; }
+    .step-list li.current .idx { color: var(--ink); }
+    .step-list li.current .state { color: var(--accent); }
+    .open-list li .state-now { color: var(--accent); }
+    .open-list li span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+    .step-hint {
+        margin: .75rem 0 0;
+        font-size: .82rem;
+        line-height: 1.52;
+        color: var(--ink-soft);
+    }
+    .step-hint strong { color: var(--ink); }
+    .step-hint code {
+        font-family: var(--font-mono);
+        font-size: .74em;
+        color: var(--accent);
+        background: var(--accent-wash);
+        padding: .08em .34em;
+        overflow-wrap: anywhere;
+    }
+
+    /* ---------- Cola de sincronización ---------- */
+    .sync { padding-top: .85rem; }
+    .sync-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .4rem .8rem;
+        flex-wrap: wrap;
+        margin-bottom: .55rem;
+    }
+    .sync-head h3 {
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: .6rem;
+        font-weight: 600;
+        letter-spacing: .08em;
+    }
+    .sync-meta { display: inline-flex; align-items: center; gap: .55rem; }
+    .queue-count { color: var(--accent); font-size: .6rem; letter-spacing: .04em; white-space: nowrap; }
+    .reset-btn {
+        border: 0;
+        background: none;
+        padding: 0;
+        color: var(--neutral);
+        font-family: var(--font-mono);
+        font-size: .58rem;
+        letter-spacing: .03em;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        cursor: pointer;
+    }
+    .reset-btn:hover { color: var(--ink); }
+    .reset-btn:disabled { opacity: .4; cursor: default; text-decoration: none; }
+
+    .commits { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+    .commit {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: .2rem .75rem;
+        align-items: baseline;
+        padding: .48rem 0;
+        border-bottom: 1px solid var(--rule-soft);
+    }
+    .commit-msg {
+        font-family: var(--font-mono);
+        font-size: .68rem;
+        line-height: 1.45;
+        color: var(--ink);
+        overflow-wrap: anywhere;
+    }
+    .commit-state {
+        display: inline-flex;
+        align-items: center;
+        gap: .34rem;
+        font-family: var(--font-mono);
+        font-size: .56rem;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: var(--neutral);
+        white-space: nowrap;
+        transition: color var(--t);
+    }
+    .commit-state::before {
+        content: "";
+        width: .4rem;
+        height: .4rem;
+        border: 1px solid currentColor;
+        display: inline-block;
+        flex: none;
+    }
+    .commit[data-state="synced"] .commit-state { color: var(--accent); }
+    .commit[data-state="synced"] .commit-state::before { background: var(--accent); }
+    .commit[data-state="synced"] .commit-msg { color: var(--ink-soft); }
+    .commit[data-state="syncing"] .commit-state { color: var(--ink); animation: blink .5s steps(2, end) infinite; }
+
+    .sync-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .55rem .8rem;
+        flex-wrap: wrap;
+        margin-top: .8rem;
+    }
+    .sync-btn {
+        appearance: none;
+        min-height: 2.45rem;
+        padding: .48rem .9rem;
+        border: 1px solid var(--accent);
+        border-radius: 0;
+        background: var(--accent);
+        color: #fff;
+        font-family: var(--font-mono);
+        font-size: .64rem;
+        font-weight: 600;
+        letter-spacing: .07em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: background-color var(--t), color var(--t), border-color var(--t);
+    }
+    .sync-btn:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); }
+    .sync-btn:disabled { background: transparent; border-color: var(--rule); color: var(--neutral); cursor: default; }
+    .sync-note { color: var(--neutral); font-size: .56rem; letter-spacing: .04em; }
+
+    .session-log {
+        display: flex;
+        gap: .5rem;
+        margin: .85rem 0 0;
+        padding-top: .6rem;
+        border-top: 1px dashed var(--rule);
+        font-family: var(--font-mono);
+        font-size: .6rem;
+        line-height: 1.5;
+        letter-spacing: 0;
+        color: var(--ink-soft);
+    }
+    .log-prompt { color: var(--accent); flex: none; }
+    /* ---------- Secciones ---------- */
+    .hero { border-bottom: 1px solid var(--rule); }
+    .specs { border-bottom: 1px solid var(--ink); }
+    .section-head {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        column-gap: var(--gap);
+        align-items: baseline;
+        padding: clamp(2rem, 4vw, 3.3rem) 0 clamp(1rem, 2vw, 1.5rem);
+    }
+    .section-num {
+        grid-column: 1 / span 1;
+        margin: 0;
+        color: var(--accent);
+        font-weight: 600;
+    }
+    .section-title {
+        grid-column: 2 / span 6;
+        margin: 0;
+        font-family: var(--font-serif);
+        font-weight: 500;
+        font-size: clamp(1.8rem, 3.3vw, 2.75rem);
+        line-height: 1.04;
+        letter-spacing: -.015em;
+    }
+    .section-note {
+        grid-column: 8 / span 5;
+        margin: 0;
+        color: var(--neutral);
+        text-align: right;
+        font-size: .62rem;
+    }
+
+    /* Ficha técnica en filas de tabla editorial */
+    .spec-table { padding-bottom: clamp(2rem, 4vw, 3.3rem); }
+    .spec-row {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        column-gap: var(--gap);
+        align-items: start;
+        padding: .95rem 0;
+        border-top: 1px solid var(--rule);
+    }
+    .spec-row:last-child { border-bottom: 1px solid var(--rule); }
+    .spec-row > * { margin: 0; min-width: 0; }
+    .spec-id {
+        grid-column: 1 / span 1;
+        padding-top: .22rem;
+        color: var(--neutral);
+        font-size: .64rem;
+    }
+    .spec-name {
+        grid-column: 2 / span 2;
+        font-family: var(--font-serif);
+        font-size: clamp(1.1rem, 1.7vw, 1.4rem);
+        font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: -.01em;
+    }
+    .spec-detail {
+        grid-column: 4 / span 5;
+        color: var(--ink-soft);
+        font-size: .93rem;
+        line-height: 1.55;
+    }
+    .spec-detail strong { color: var(--ink); font-weight: 700; }
+    .spec-detail code {
+        font-family: var(--font-mono);
+        font-size: .8em;
+        color: var(--ink);
+        background: var(--rule-soft);
+        padding: .08em .32em;
+    }
+    .spec-meta {
+        grid-column: 9 / span 4;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: .35rem;
+        text-align: right;
+    }
+    .spec-version {
+        font-family: var(--font-mono);
+        font-size: .68rem;
+        letter-spacing: .02em;
+        color: var(--ink);
+    }
+    .spec-flag {
+        font-family: var(--font-mono);
+        font-size: .56rem;
+        letter-spacing: .07em;
+        text-transform: uppercase;
+        color: var(--accent);
+        border: 1px solid var(--accent);
+        padding: .15rem .4rem;
+    }
+
+    /* Bloque narrativo a dos columnas */
+    .story .shell { padding-bottom: clamp(2.3rem, 5vw, 4.3rem); }
+    .story-grid {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        column-gap: var(--gap);
+        border-top: 1px solid var(--rule);
+    }
+    .story-lead {
+        grid-column: 1 / span 5;
+        border-right: 1px solid var(--rule);
+        padding: clamp(1.4rem, 2.8vw, 2.3rem) var(--gap) 0 0;
+    }
+    .story-statement {
+        max-width: 14ch;
+        margin: 0 0 clamp(1.3rem, 3vw, 2.3rem);
+        font-family: var(--font-serif);
+        font-weight: 500;
+        font-size: clamp(1.9rem, 3.6vw, 3rem);
+        line-height: 1.03;
+        letter-spacing: -.02em;
+    }
+    .story-caption {
+        max-width: 26ch;
+        margin: 0;
+        color: var(--neutral);
+        line-height: 1.75;
+        font-size: .62rem;
+    }
+    .story-body {
+        grid-column: 6 / span 7;
+        display: grid;
+        gap: 1rem;
+        padding: clamp(1.4rem, 2.8vw, 2.3rem) 0 0 var(--gap);
+    }
+    .story-body p {
+        max-width: 62ch;
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: clamp(.97rem, 1.15vw, 1.05rem);
+        line-height: 1.68;
+    }
+    .story-body p:first-child::first-letter {
+        float: left;
+        padding: .05em .1em 0 0;
+        font-family: var(--font-serif);
+        font-size: 3.1em;
+        font-weight: 500;
+        line-height: .78;
+        color: var(--ink);
+    }
+    .story-body strong { color: var(--ink); font-weight: 700; }
+
+    /* ---------- Colofón ---------- */
+    .colophon { border-top: 1px solid var(--ink); }
+    .colophon-main {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        column-gap: var(--gap);
+        align-items: start;
+        padding: clamp(1.5rem, 3vw, 2.3rem) 0 1.1rem;
+    }
+    .colophon-brand { grid-column: 1 / span 5; }
+    .colophon-brand .brand { margin: 0; }
+    .colophon-brand p:last-child {
+        max-width: 36ch;
+        margin: .55rem 0 0;
+        color: var(--ink-soft);
+        font-size: .84rem;
+        line-height: 1.55;
+    }
+    .colophon-stack {
+        grid-column: 6 / span 4;
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: .62rem;
+        line-height: 1.8;
+    }
+    .colophon-links {
+        grid-column: 10 / span 3;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: .35rem;
+    }
+    .colophon-links a {
+        color: var(--ink);
+        font-size: .82rem;
+        font-weight: 600;
+        text-decoration: none;
+        border-bottom: 1px solid var(--rule);
+        padding-bottom: .04rem;
+        transition: color var(--t), border-color var(--t);
+    }
+    .colophon-links a:hover { color: var(--accent); border-color: var(--accent); }
+    .colophon-bottom {
+        display: flex;
+        justify-content: space-between;
+        gap: .4rem 1rem;
+        flex-wrap: wrap;
+        margin: 0;
+        padding: .68rem 0 1.05rem;
+        border-top: 1px solid var(--rule);
+        color: var(--neutral);
+        font-family: var(--font-mono);
+        font-size: .58rem;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+    }
+    /* ---------- Adaptación móvil: reordenar la retícula, no apilar bloques ---------- */
+    @media (max-width: 1080px) {
+        .spec-name { grid-column: 2 / span 3; }
+        .spec-detail { grid-column: 5 / span 5; }
+        .spec-meta { grid-column: 10 / span 3; }
+    }
+
+    @media (max-width: 960px) {
+        .ruler { display: none; }
+
+        .hero .grid { grid-template-columns: minmax(0, 1fr); }
+        .hero-copy {
+            grid-column: 1;
+            padding: clamp(1.9rem, 6vw, 3rem) 0 clamp(1.7rem, 5vw, 2.3rem);
+        }
+        h1 { max-width: 15ch; }
+        .hero-panel {
+            grid-column: 1;
+            border-left: 0;
+            border-top: 1px solid var(--rule);
+            padding: clamp(1.4rem, 4vw, 2rem) 0 clamp(2rem, 5vw, 2.6rem);
+        }
+
+        .section-head {
+            grid-template-columns: 2.2rem minmax(0, 1fr);
+            row-gap: .35rem;
+        }
+        .section-num { grid-column: 1; grid-row: 1; }
+        .section-title { grid-column: 2; grid-row: 1; }
+        .section-note {
+            grid-column: 2;
+            grid-row: 2;
+            text-align: left;
+            font-size: .6rem;
+        }
+
+        .spec-row {
+            grid-template-columns: 2.2rem minmax(0, 1fr);
+            row-gap: .32rem;
+            padding: 1rem 0;
+        }
+        .spec-id { grid-column: 1; grid-row: 1; }
+        .spec-name { grid-column: 2; grid-row: 1; }
+        .spec-detail { grid-column: 2; grid-row: 2; padding-right: 0; }
+        .spec-meta {
+            grid-column: 2;
+            grid-row: 3;
+            flex-direction: row;
+            align-items: center;
+            justify-content: flex-start;
+            flex-wrap: wrap;
+            gap: .5rem;
+            text-align: left;
+            margin-top: .15rem;
+        }
+
+        .story-grid { grid-template-columns: minmax(0, 1fr); }
+        .story-lead {
+            grid-column: 1;
+            border-right: 0;
+            border-bottom: 1px solid var(--rule);
+            padding: 1.4rem 0 1.1rem;
+        }
+        .story-statement {
+            max-width: 19ch;
+            margin-bottom: .9rem;
+            font-size: clamp(1.85rem, 6.8vw, 2.55rem);
+        }
+        .story-caption { max-width: none; }
+        .story-body { grid-column: 1; padding: 1.3rem 0 0; }
+
+        .colophon-main {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            row-gap: 1.3rem;
+        }
+        .colophon-brand { grid-column: 1 / -1; }
+        .colophon-stack { grid-column: 1; }
+        .colophon-links { grid-column: 2; align-items: flex-end; }
+    }
+
+    @media (max-width: 560px) {
+        .masthead .shell { padding-block: .7rem; }
+        .masthead-meta span + span { display: none; }
+        .masthead-meta { font-size: .58rem; }
+        .masthead-right { gap: .6rem; justify-content: space-between; width: 100%; }
+        .lang-switch a { min-width: 2.75rem; min-height: 2.75rem; }
+
+        .access { width: 100%; }
+        .access .btn { flex: 1 1 100%; width: 100%; }
+        .access-note { line-height: 1.6; }
+
+        .segmented label { min-height: 3rem; }
+        .session-head { flex-direction: column; gap: .2rem; }
+        .sync-actions { flex-direction: column; align-items: flex-start; gap: .5rem; }
+        .sync-btn { width: 100%; justify-content: center; }
+        .step-list li, .open-list li { font-size: .83rem; }
+
+        .colophon-main { grid-template-columns: minmax(0, 1fr); }
+        .colophon-stack, .colophon-links { grid-column: 1; }
+        .colophon-links { align-items: flex-start; flex-direction: row; flex-wrap: wrap; gap: .5rem 1.1rem; }
+        .colophon-bottom { flex-direction: column; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        *, *::before, *::after {
+            animation-duration: .001ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: .001ms !important;
+        }
+        .dot { animation: none; }
+    }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#contenido">{{t:landing.skip}}</a>
+
+<header class="masthead">
+  <div class="shell">
+    <a class="brand" href="#inicio">
+      <span class="brand-mark" aria-hidden="true">SF</span>
+      <span>{{t:app.name}}</span>
+    </a>
+    <div class="masthead-right">
+      <p class="masthead-meta mono">
+        <span>{{t:landing.masthead_issue}}</span>
+        <span>{{t:landing.masthead_date}}</span>
+      </p>
+      {{lang_switch}}
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+  <div class="shell">
+    <div class="ruler" aria-hidden="true">
+      <span>01</span><span>02</span><span>03</span><span>04</span><span>05</span><span>06</span>
+      <span>07</span><span>08</span><span>09</span><span>10</span><span>11</span><span>12</span>
+    </div>
+  </div>
+
+  <section class="hero" id="inicio" aria-labelledby="hero-title">
+    <div class="shell">
+      <div class="grid">
+        <div class="hero-copy">
+          <p class="eyebrow">{{t:landing.hero_eyebrow}}</p>
+          <h1 id="hero-title">{{t:landing.hero_title_1}} <em>{{t:landing.hero_title_2}}</em></h1>
+          <p class="hero-lead">{{t:landing.hero_lead}}</p>
+          <div class="access">
+            <a class="btn btn-primary" href="login.php?rol=alumno">{{t:landing.enter_student}} <span class="arrow" aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href="login.php?rol=docente">{{t:landing.enter_teacher}} <span class="arrow" aria-hidden="true">↗</span></a>
+          </div>
+          <p class="access-note mono">{{t:landing.access_note}}</p>
+        </div>
+
+        <aside class="hero-panel" aria-labelledby="session-title">
+          <div class="session">
+            <div class="session-top">
+              <p class="fig mono">{{t:landing.fig_session}}</p>
+              <p class="p2p mono"><span class="dot" aria-hidden="true"></span> {{t:landing.p2p}}</p>
+            </div>
+
+            <div class="session-head">
+              <h2 class="session-title" id="session-title">{{t:landing.session_title}}</h2>
+              <p class="session-sub mono" id="localTime">{{t:landing.local_saved}}</p>
+            </div>
+
+            <div class="roles mono" aria-label="{{t:landing.roles_aria}}">
+              <span>PO</span><span>TL</span><span class="role-active">{{t:landing.role_fe_active}}</span><span>BE</span><span>QA</span>
+            </div>
+
+            <fieldset class="mode-control">
+              <legend class="mono">{{t:landing.mode_legend}}</legend>
+              <div class="segmented">
+                <input type="radio" name="mode" id="mode-guided" value="guided" checked>
+                <label for="mode-guided">{{t:landing.mode_guided}}</label>
+                <input type="radio" name="mode" id="mode-free" value="free">
+                <label for="mode-free">{{t:landing.mode_free}}</label>
+              </div>
+            </fieldset>
+
+            <div class="mode-panel" id="modePanel" aria-live="polite">
+              <div class="step-view" data-view="guided">
+                <div class="step-head">
+                  <span class="step-count mono">{{t:landing.step_count}}</span>
+                  <span class="step-tag mono">{{t:landing.fixed_route}}</span>
+                </div>
+                <ol class="step-list">
+                  <li class="done"><span class="idx mono">01</span><span>{{t:landing.step1}}</span><span class="state mono">{{t:landing.state_done}}</span></li>
+                  <li class="current"><span class="idx mono">02</span><span>{{t:landing.step2}}</span><span class="state mono">{{t:landing.state_now}}</span></li>
+                  <li><span class="idx mono">03</span><span>{{t:landing.step3}}</span><span class="state mono">{{t:landing.state_pending}}</span></li>
+                  <li><span class="idx mono">04</span><span>{{t:landing.step4}}</span><span class="state mono">{{t:landing.state_pending}}</span></li>
+                  <li><span class="idx mono">05</span><span>{{t:landing.step5}}</span><span class="state mono">{{t:landing.state_pending}}</span></li>
+                  <li><span class="idx mono">06</span><span>{{t:landing.step6}}</span><span class="state mono">{{t:landing.state_pending}}</span></li>
+                </ol>
+                <p class="step-hint"><strong>{{t:landing.guided_now}}</strong> {{t:landing.guided_hint}} <code>feat/T-204-formulario</code>.</p>
+              </div>
+
+              <div class="step-view" data-view="free" hidden>
+                <div class="step-head">
+                  <span class="step-count mono">{{t:landing.free_board}}</span>
+                  <span class="step-tag mono">{{t:landing.no_fixed_order}}</span>
+                </div>
+                <ul class="open-list">
+                  <li><span class="idx mono">T-204</span><span>{{t:landing.free_204_title}}</span><span class="state state-now mono">{{t:landing.free_204_state}}</span></li>
+                  <li><span class="idx mono">T-198</span><span>{{t:landing.free_198_title}}</span><span class="state mono">{{t:landing.free_198_state}}</span></li>
+                  <li><span class="idx mono">PR #41</span><span>{{t:landing.free_41_title}}</span><span class="state mono">{{t:landing.free_41_state}}</span></li>
+                </ul>
+                <p class="step-hint"><strong>{{t:landing.free_now}}</strong> {{t:landing.free_hint}}</p>
+              </div>
+            </div>
+
+            <div class="sync">
+              <div class="sync-head">
+                <h3 class="mono">{{t:landing.sync_title}}</h3>
+                <div class="sync-meta">
+                  <span class="queue-count mono" id="queueCount">{{t:landing.queue_count_initial}}</span>
+                  <button class="reset-btn" id="resetBtn" type="button" aria-label="{{t:landing.reset_aria}}">{{t:landing.reset}}</button>
+                </div>
+              </div>
+              <ul class="commits" id="commitList" aria-label="{{t:landing.commits_aria}}"></ul>
+              <div class="sync-actions">
+                <button class="sync-btn" id="syncBtn" type="button">{{t:landing.sync_button}}</button>
+                <span class="sync-note mono" id="syncNote">{{t:landing.sync_note_initial}}</span>
+              </div>
+            </div>
+
+            <p class="session-log"><span class="log-prompt" aria-hidden="true">›</span> <span id="sessionLog" role="status" aria-live="polite">{{t:landing.log_initial_done}}</span></p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="specs" aria-labelledby="specs-title">
+    <div class="shell">
+      <div class="section-head">
+        <p class="section-num mono" aria-hidden="true">01</p>
+        <h2 class="section-title" id="specs-title">{{t:landing.specs_title}}</h2>
+        <p class="section-note mono">{{t:landing.specs_note}}</p>
+      </div>
+      <div class="spec-table">
+        <div class="spec-row">
+          <p class="spec-id mono">01</p>
+          <h3 class="spec-name">{{t:landing.spec1_name}}</h3>
+          <p class="spec-detail">{{t:landing.spec1_detail}}</p>
+          <div class="spec-meta"><span class="spec-version">{{t:landing.spec1_version}}</span><span class="spec-flag">{{t:landing.spec1_flag}}</span></div>
+        </div>
+        <div class="spec-row">
+          <p class="spec-id mono">02</p>
+          <h3 class="spec-name">{{t:landing.spec2_name}}</h3>
+          <p class="spec-detail">{{t:landing.spec2_detail}}</p>
+          <div class="spec-meta"><span class="spec-version">{{t:landing.spec2_version}}</span><span class="spec-flag">{{t:landing.spec2_flag}}</span></div>
+        </div>
+        <div class="spec-row">
+          <p class="spec-id mono">03</p>
+          <h3 class="spec-name">{{t:landing.spec3_name}}</h3>
+          <p class="spec-detail">{{t:landing.spec3_detail}}</p>
+          <div class="spec-meta"><span class="spec-version">{{t:landing.spec3_version}}</span><span class="spec-flag">{{t:landing.spec3_flag}}</span></div>
+        </div>
+        <div class="spec-row">
+          <p class="spec-id mono">04</p>
+          <h3 class="spec-name">{{t:landing.spec4_name}}</h3>
+          <p class="spec-detail">{{t:landing.spec4_detail}}</p>
+          <div class="spec-meta"><span class="spec-version">{{t:landing.spec4_version}}</span><span class="spec-flag">{{t:landing.spec4_flag}}</span></div>
+        </div>
+        <div class="spec-row">
+          <p class="spec-id mono">05</p>
+          <h3 class="spec-name">{{t:landing.spec5_name}}</h3>
+          <p class="spec-detail">{{t:landing.spec5_detail}}</p>
+          <div class="spec-meta"><span class="spec-version">{{t:landing.spec5_version}}</span><span class="spec-flag">{{t:landing.spec5_flag}}</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="story" aria-labelledby="story-title">
+    <div class="shell">
+      <div class="section-head">
+        <p class="section-num mono" aria-hidden="true">02</p>
+        <h2 class="section-title" id="story-title">{{t:landing.story_title}}</h2>
+        <p class="section-note mono">{{t:landing.story_note}}</p>
+      </div>
+      <div class="story-grid">
+        <div class="story-lead">
+          <p class="story-statement">{{t:landing.story_statement}}</p>
+          <p class="story-caption mono">{{t:landing.story_caption}}</p>
+        </div>
+        <div class="story-body">
+          <p>{{html:landing.story_p1}}</p>
+          <p>{{html:landing.story_p2}}</p>
+          <p>{{html:landing.story_p3}}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="colophon">
+  <div class="shell">
+    <div class="colophon-main">
+      <div class="colophon-brand">
+        <p class="brand"><span class="brand-mark" aria-hidden="true">SF</span><span>{{t:app.name}}</span></p>
+        <p>{{t:landing.colophon_desc}}</p>
+      </div>
+      <p class="colophon-stack mono">{{t:landing.colophon_stack}}</p>
+      <nav class="colophon-links" aria-label="{{t:landing.colophon_links_aria}}">
+        <a href="login.php?rol=alumno">{{t:landing.footer_student}}</a>
+        <a href="login.php?rol=docente">{{t:landing.footer_teacher}}</a>
+      </nav>
+    </div>
+    <p class="colophon-bottom">
+      <span>{{t:landing.colophon_open}}</span>
+      <span>{{t:landing.colophon_edition}}</span>
+    </p>
+  </div>
+</footer>
+
+<script>
+(function () {
+    'use strict';
+
+    const I18N = {{landing_i18n_json}};
+    function tr(key, params) {
+        const template = (I18N && typeof I18N[key] === 'string') ? I18N[key] : key;
+        if (!params) return template;
+        return template.replace(/\{(\w+)\}/g, (match, name) => (
+            Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match
+        ));
+    }
+
+    const KEY_MODE = 'simulador.mode.v1';
+    const KEY_SYNC = 'simulador.sync.v1';
+    const reduceMotion = window.matchMedia
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const stepDelay = reduceMotion ? 0 : 380;
+
+    const store = {
+        get(key, fallback) {
+            try {
+                const raw = window.localStorage.getItem(key);
+                return raw === null ? fallback : JSON.parse(raw);
+            } catch (error) {
+                return fallback;
+            }
+        },
+        set(key, value) {
+            try {
+                window.localStorage.setItem(key, JSON.stringify(value));
+            } catch (error) {
+                /* Sin almacenamiento disponible: la demo sigue en memoria. */
+            }
+        },
+        remove(key) {
+            try {
+                window.localStorage.removeItem(key);
+            } catch (error) {
+                /* Nada que borrar. */
+            }
+        }
+    };
+
+    const logEl = document.getElementById('sessionLog');
+    const localTimeEl = document.getElementById('localTime');
+
+    function two(n) { return String(n).padStart(2, '0'); }
+
+    function stamp() {
+        const now = new Date();
+        return two(now.getHours()) + ':' + two(now.getMinutes()) + ':' + two(now.getSeconds());
+    }
+
+    function log(message) {
+        if (logEl) logEl.textContent = '[' + stamp() + '] ' + message;
+    }
+
+    function touchLocal() {
+        if (localTimeEl) localTimeEl.textContent = tr('local_saved_time', { time: stamp() });
+    }
+
+    /* ---------- Motor didáctico: modo guiado / modo libre ---------- */
+    const modeRadios = document.querySelectorAll('input[name="mode"]');
+    const modeViews = document.querySelectorAll('.step-view');
+
+    function applyMode(mode, announce) {
+        const active = mode === 'free' ? 'free' : 'guided';
+        modeViews.forEach(view => {
+            view.hidden = view.dataset.view !== active;
+        });
+        modeRadios.forEach(radio => {
+            radio.checked = radio.value === active;
+        });
+        if (announce) {
+            touchLocal();
+            log(active === 'guided' ? tr('log_guided_on') : tr('log_free_on'));
+        }
+    }
+
+    modeRadios.forEach(radio => {
+        radio.addEventListener('change', () => {
+            if (!radio.checked) return;
+            store.set(KEY_MODE, radio.value);
+            applyMode(radio.value, true);
+        });
+    });
+
+    const savedMode = store.get(KEY_MODE, 'guided');
+    applyMode(savedMode === 'free' ? 'free' : 'guided', false);
+
+    /* ---------- Cola de commits diferidos a GitHub ---------- */
+    const commitList = document.getElementById('commitList');
+    const queueCount = document.getElementById('queueCount');
+    const syncBtn = document.getElementById('syncBtn');
+    const syncNote = document.getElementById('syncNote');
+    const resetBtn = document.getElementById('resetBtn');
+
+    const freshCommits = () => ([
+        { id: 'c1', msg: tr('commit_204'), state: 'queued' },
+        { id: 'c2', msg: tr('commit_198'), state: 'queued' },
+        { id: 'c3', msg: tr('commit_201'), state: 'synced' }
+    ]);
+
+    let commits = freshCommits();
+    let lastSync = null;
+    let syncing = false;
+
+    function loadSync() {
+        const saved = store.get(KEY_SYNC, null);
+        if (!saved || typeof saved !== 'object') return;
+        if (saved.states && typeof saved.states === 'object') {
+            commits.forEach(commit => {
+                const state = saved.states[commit.id];
+                if (state === 'queued' || state === 'synced') commit.state = state;
+            });
+        }
+        if (typeof saved.lastSync === 'string') lastSync = saved.lastSync;
+    }
+
+    function queuedCount() {
+        return commits.filter(commit => commit.state === 'queued').length;
+    }
+
+    function renderCommits() {
+        if (!commitList) return;
+        commitList.replaceChildren();
+
+        commits.forEach(commit => {
+            const item = document.createElement('li');
+            item.className = 'commit';
+            item.dataset.state = commit.state;
+
+            const message = document.createElement('span');
+            message.className = 'commit-msg';
+            message.textContent = commit.msg;
+
+            const state = document.createElement('span');
+            state.className = 'commit-state';
+            state.textContent = commit.state === 'synced'
+                ? tr('commit_state_synced')
+                : commit.state === 'syncing' ? tr('commit_state_syncing') : tr('commit_state_queued');
+
+            item.append(message, state);
+            commitList.appendChild(item);
+        });
+
+        const queued = queuedCount();
+        const synced = commits.length - queued;
+
+        if (queueCount) {
+            queueCount.textContent = queued === 0 ? tr('queue_all_sent') : tr('queue_count', { count: queued });
+        }
+        if (syncBtn) {
+            syncBtn.disabled = syncing || queued === 0;
+            syncBtn.textContent = syncing
+                ? tr('sync_button_busy')
+                : queued === 0 ? tr('sync_button_done') : tr('sync_button');
+        }
+        if (syncNote) {
+            syncNote.textContent = lastSync
+                ? tr('sync_note_last', { time: lastSync, synced: synced, total: commits.length })
+                : tr('sync_note_none', { synced: synced, total: commits.length });
+        }
+        if (resetBtn) resetBtn.disabled = syncing;
+    }
+
+    function syncQueue() {
+        if (syncing) return;
+        const pending = commits.filter(commit => commit.state === 'queued');
+        if (pending.length === 0) return;
+
+        syncing = true;
+        renderCommits();
+        log(tr('log_sync_start', { count: pending.length }));
+
+        let index = 0;
+
+        function sendNext() {
+            if (index >= pending.length) {
+                syncing = false;
+                lastSync = stamp();
+                const states = {};
+                commits.forEach(commit => { states[commit.id] = commit.state; });
+                store.set(KEY_SYNC, { states: states, lastSync: lastSync });
+                renderCommits();
+                touchLocal();
+                log(tr('log_sync_done', { total: commits.length }));
+                return;
+            }
+
+            const current = pending[index];
+            current.state = 'syncing';
+            renderCommits();
+
+            window.setTimeout(() => {
+                current.state = 'synced';
+                renderCommits();
+                index += 1;
+                sendNext();
+            }, stepDelay);
+        }
+
+        sendNext();
+    }
+
+    function resetSyncDemo() {
+        if (syncing) return;
+        commits = freshCommits();
+        lastSync = null;
+        store.remove(KEY_SYNC);
+        renderCommits();
+        touchLocal();
+        log(tr('log_reset', { count: queuedCount() }));
+    }
+
+    if (syncBtn) syncBtn.addEventListener('click', syncQueue);
+    if (resetBtn) resetBtn.addEventListener('click', resetSyncDemo);
+
+    loadSync();
+    renderCommits();
+    touchLocal();
+    log(queuedCount() === 0
+        ? tr('log_initial_done')
+        : tr('log_initial_queue', { count: queuedCount() }));
+})();
+</script>
+</body>
+</html>

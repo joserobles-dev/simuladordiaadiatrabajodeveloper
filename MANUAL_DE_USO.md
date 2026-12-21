@@ -1,0 +1,206 @@
+# Manual de uso del Simulador de Equipo Fullstack
+
+Guía pensada para personas que no programan: alumnado, profesorado y personas visitantes o responsables del centro que quieran entender qué es esta herramienta, para qué sirve y cómo se usa.
+
+## 1. ¿Qué problema resuelve?
+
+Cuando se aprende a desarrollar software en equipo, no basta con escribir código. También hay que aprender a organizarse: contar qué se hizo ayer, acordar qué se hará hoy, repartir tareas, avisar de bloqueos, trabajar en una rama propia, guardar cambios, revisar el trabajo de otras personas y cerrar la jornada.
+
+En un aula esto suele ser difícil de coordinar:
+
+- Unas personas trabajan más rápido y otras se quedan esperando.
+- Las tareas se pierden entre mensajes, apuntes y archivos sueltos.
+- Cuesta ver quién está bloqueado o qué ha terminado cada grupo.
+- El profesorado necesita seguir el progreso sin interrumpir constantemente.
+- Quien empieza no siempre entiende el orden del flujo Agile/Scrum ni el significado de conceptos como sprint, tablero, commit o Pull Request.
+
+El **Simulador de Equipo Fullstack** convierte el aula en un pequeño equipo de desarrollo. Todo ocurre en una web sencilla, sin instalar programas en los ordenadores del alumnado, y el profesorado puede seguir el trabajo desde cualquier navegador.
+
+## 2. ¿Para qué sirve?
+
+Sirve para **practicar el día a día de un equipo de desarrollo** dentro de un entorno seguro y guiado. En una misma sesión se pueden vivir las situaciones típicas de un proyecto real:
+
+- Abrir el día con una reunión breve de coordinación.
+- Organizar tareas en un tablero visible para todo el equipo.
+- Asumir un rol de desarrollo, producto, calidad o coordinación.
+- Crear una rama de trabajo y guardar un commit en local.
+- Abrir una Pull Request para pedir revisión.
+- Comunicarse por canales de equipo.
+- Cerrar la jornada cuando el trabajo está ordenado.
+
+La herramienta no sustituye a un equipo real de programación ni enseña a programar por sí sola: es un **laboratorio de práctica** para entender el método de trabajo, coordinarse y equivocarse sin consecuencias.
+
+## 3. ¿Cómo ayuda a cada tipo de usuario?
+
+### 3.1. Alumnado
+
+El alumnado es el usuario principal. La herramienta le ayuda a:
+
+- Saber en cada momento **qué paso toca** si trabaja en modo guiado.
+- Ver sus tareas y las del resto del equipo en un tablero común.
+- Practicar con roles reales: producto, liderazgo técnico, frontend, backend y calidad (QA).
+- Aprender a escribir un standup claro: qué hice ayer, qué haré hoy y qué me bloquea.
+- Registrar ramas y commits en local, sincronizarlos cuando corresponde y abrir Pull Requests.
+- Comunicarse con el equipo sin salir de la herramienta.
+- Comprobar su propio progreso y el de la clase.
+
+No necesita conocimientos técnicos previos para entrar: solo un correo y una contraseña facilitados por el centro o el profesorado.
+
+### 3.2. Docente
+
+El profesorado usa la herramienta para acompañar y supervisar la práctica. Le ayuda a:
+
+- Ver de un vistazo el estado del sprint, los tickets, los commits y las Pull Requests.
+- Decidir qué alumnado trabaja en **modo guiado** (paso a paso) y quién puede usar el **modo libre**.
+- Bloquear el cambio de modo cuando quiere que el grupo mantenga un mismo ritmo.
+- Reasignar tickets y corregir el estado del tablero.
+- Revisar el standup del día y los mensajes de los canales del equipo.
+- Cambiar el estado de una Pull Request o acompañar su revisión.
+- Cerrar la jornada y detectar quién necesita ayuda.
+
+El panel del docente muestra las mismas secciones que el alumnado, con permisos adicionales para gestionar el modo de aprendizaje y supervisar el trabajo de todo el equipo.
+
+### 3.3. Personas visitantes, familias o responsables del centro
+
+Quien visita la web por primera vez, sin cuenta, puede entender el proyecto en pocos minutos:
+
+- La **portada** explica qué es el simulador, qué tecnología usa y cómo se organiza una sesión tipo.
+- Hay botones claros para entrar como alumno o como docente.
+- La demostración de la portada muestra, sin necesidad de iniciar sesión, cómo funciona el modo guiado, el modo libre y la cola de sincronización de commits.
+- El selector de idioma permite leer la portada, el acceso y el panel en catalán, castellano o inglés.
+
+Los responsables del centro o las familias pueden así valorar el enfoque didáctico sin crear cuentas ni instalar nada. Si necesitan administrar la instalación, la guía técnica está en `DESPLIEGUE.md` y las medidas de protección en `SEGURIDAD_Y_ACCESIBILIDAD.md`.
+
+## 4. Un recorrido guiado paso a paso
+
+### 4.1. Entrar
+
+1. Abre en el navegador la dirección que te haya facilitado el centro. Por ejemplo, en una instalación local o de prueba: `http://localhost:8080/simuladordiaadiatrabajodeveloper/`.
+2. En la portada, elige **Entrar como alumno** o **Entrar como docente**.
+3. Escribe tu correo y tu contraseña.
+4. Si quieres cambiar el idioma, usa el selector **CA · ES · EN** situado en la cabecera. El idioma elegido se recuerda en el navegador.
+5. Pulsa **Iniciar sesión**.
+
+Si los datos no son correctos, la página muestra un aviso claro sin indicar qué campo ha fallado. Tras varios intentos fallidos, el acceso se bloquea temporalmente por seguridad.
+
+### 4.2. Conocer el panel
+
+Al entrar verás una cabecera con el nombre del proyecto, tu nombre, tu rol, el selector de idioma y el botón para cerrar sesión. Debajo hay una barra de navegación con siete secciones:
+
+1. **Resumen**: tu perfil, el sprint activo, el estado del equipo y el siguiente paso recomendado.
+2. **Tablero**: las tareas organizadas por estado (Backlog, Por hacer, En curso, En revisión, Bloqueado y Hecho).
+3. **Standup diario**: el formulario para contar qué hiciste ayer, qué harás hoy y si algo te bloquea.
+4. **Commits y PRs**: donde se registra una rama, se guarda un commit local y se abre una Pull Request.
+5. **Chat del equipo**: mensajes organizados por canal (General, Frontend, Backend, QA y Random).
+6. **Equipo y modo**: quién está en el equipo, qué rol tiene y cómo se trabaja (modo guiado o libre).
+7. **Cierre de jornada**: la lista de comprobación final antes de cerrar el día.
+
+### 4.3. Modo guiado: la ruta recomendada
+
+El **modo guiado** es el más adecuado para quien empieza. La aplicación propone siempre el siguiente paso y no permite saltarse los anteriores. La ruta es:
+
+1. **Standup diario**: escribe qué hiciste ayer, qué harás hoy y, si procede, qué te bloquea. Si un ticket te bloquea, selecciónalo.
+2. **Elegir un ticket**: ve al tablero, elige un ticket libre o asignado a ti y muévelo a **En curso**.
+3. **Crear rama y guardar commit**: en **Commits y PRs**, registra una rama que siga el patrón indicado, por ejemplo `feat/T-204-descripcion`, y guarda un commit local.
+4. **Abrir Pull Request**: elige el ticket, la rama de origen y la rama destino, explica brevemente los cambios y abre la Pull Request.
+5. **Cerrar jornada**: cuando la lista de comprobación esté completa, pulsa **Cerrar jornada**.
+
+En todo momento el **Resumen** indica en qué paso estás y cuál es el siguiente. Si intentas adelantar un paso, la aplicación te lo explica con un mensaje.
+
+### 4.4. Modo libre
+
+El **modo libre** está pensado para quien ya conoce el flujo o necesita trabajar sin un orden fijo. Permite usar cualquier sección en el orden que se prefiera. El cierre de jornada sigue disponible, pero no exige completar antes toda la ruta guiada.
+
+El profesorado puede cambiar el modo de cada estudiante o bloquear el cambio. Si tu modo está bloqueado, verás un aviso y los botones de cambio permanecerán desactivados.
+
+### 4.5. El tablero y los tickets
+
+Cada ticket muestra un código (por ejemplo `T-204`), un título, los puntos de historia, la persona responsable, la rama asociada si existe y los criterios de aceptación.
+
+- Puedes mover un ticket entre estados y cambiar su responsable.
+- Si un ticket está asignado a otra persona, solo esa persona o el docente pueden modificarlo.
+- El botón **Nuevo ticket** permite crear una tarea nueva con título, puntos, estado inicial, responsable y criterios de aceptación.
+
+### 4.6. Commits y Pull Requests
+
+- Un **commit local** es un guardado de tu trabajo en tu rama. Queda registrado en la aplicación y puedes sincronizarlo cuando quieras.
+- La **sincronización** simula el envío a GitHub: primero queda pendiente en la cola y después pasa a sincronizado con un identificador.
+- Una **Pull Request** es una petición de revisión: se abre desde tu rama hacia la rama principal y puede cambiar de estado (Abierta, Cambios solicitados, Aprobada o Integrada).
+
+En el aula, estas acciones representan el flujo real sin necesidad de configurar cuentas externas ni repositorios reales.
+
+### 4.7. Chat y cierre
+
+El chat sirve para coordinarse por canales. Se muestran los mensajes más recientes de cada canal.
+
+La lista de comprobación del cierre repasa si has registrado el standup, si tienes un ticket en curso o terminado, si has guardado un commit y si has abierto una Pull Request. En modo guiado también comprueba que hayas llegado al último paso.
+
+## 5. Roles del equipo
+
+| Rol | En qué colabora |
+|---|---|
+| Docente | Acompaña, supervisa, ajusta modos y bloqueos, y revisa el conjunto del aula. |
+| Producto (Product Owner) | Ayuda a ordenar prioridades y aclarar qué aporta cada ticket. |
+| Liderazgo técnico (Tech Lead) | Orienta decisiones técnicas y revisión del trabajo. |
+| Frontend | Se ocupa de la parte visible e interactiva de la aplicación. |
+| Backend | Se ocupa de los datos, la lógica y la comunicación con el servidor. |
+| QA (calidad) | Comprueba que los cambios cumplen los criterios de aceptación. |
+
+Los roles son orientativos y rotativos: lo importante es practicar la colaboración, no memorizar etiquetas.
+
+## 6. Glosario para personas no programadoras
+
+- **Sprint**: periodo breve de trabajo, normalmente una jornada o unas sesiones de clase, en el que el equipo intenta completar un conjunto de tareas.
+- **Scrum**: forma de organizar el trabajo en equipo con reuniones breves, roles claros y un tablero visible.
+- **Agile**: enfoque de trabajo que prioriza entregas pequeñas, comunicación y adaptación.
+- **Standup diario**: reunión muy breve para compartir qué se hizo ayer, qué se hará hoy y qué bloquea el trabajo.
+- **Ticket**: ficha de una tarea o necesidad. Tiene título, descripción, prioridad y responsable.
+- **Tablero Kanban**: tabla donde cada columna representa un estado del trabajo.
+- **Backlog**: lista de tareas pendientes que aún no se han empezado.
+- **Criterios de aceptación**: condiciones que deben cumplirse para dar una tarea por terminada.
+- **Repositorio**: carpeta compartida donde se guarda el código y su historia.
+- **Rama (branch)**: copia de trabajo separada para hacer un cambio sin molestar al resto.
+- **Commit**: guardado de un conjunto de cambios con un mensaje que explica qué se hizo.
+- **Pull Request (PR)**: petición para que otras personas revisen e integren los cambios de una rama.
+- **Modo guiado**: recorrido paso a paso que no permite adelantar tareas.
+- **Modo libre**: recorrido abierto para trabajar en el orden que se prefiera.
+
+## 7. Preguntas frecuentes
+
+**¿Necesito instalar algo?**
+No. Solo un navegador actualizado. El centro o quien administre la instalación se encarga de que la web esté disponible.
+
+**¿Dónde consigo mi usuario y mi contraseña?**
+Los facilita el profesorado o el centro. En una instalación local de demostración existen cuentas de ejemplo que aparecen en la propia pantalla de acceso; no deben usarse en un entorno real.
+
+**¿Puedo cambiar el idioma?**
+Sí. En la portada, en el acceso y en el panel hay un selector con catalán, castellano e inglés. El catalán es el idioma por defecto. La elección se guarda en el navegador.
+
+**¿Por qué no puedo cambiar de modo?**
+Porque el docente ha bloqueado el cambio para tu cuenta o porque tu aprendizaje está configurado en modo guiado. En el panel verás el aviso correspondiente.
+
+**¿Por qué no me deja mover un ticket?**
+En modo guiado primero debes completar el standup del día. Además, un ticket asignado a otra persona solo puede modificarlo esa persona o el docente.
+
+**¿Qué ocurre si cierro el día antes de tiempo?**
+En modo guiado la aplicación te indica qué pasos faltan. En modo libre puedes cerrar la jornada cuando quieras.
+
+**¿Se guardan mis datos si cierro el navegador?**
+La sesión se protege con una cookie segura y caduca tras un tiempo de inactividad. En el aula, la información del sprint y de las tareas queda guardada en la base de datos del centro. La pequeña demostración de la portada (la cola de commits) se guarda solo en el navegador.
+
+**¿Es accesible?**
+La interfaz se ha diseñado para funcionar con teclado, lectores de pantalla, tamaños de pantalla pequeños y preferencias de movimiento reducido, siguiendo criterios WCAG 2.2 AA. Si encuentras una barrera, avisa a la persona responsable del centro.
+
+**¿Puedo usar el simulador desde el móvil o la tableta?**
+Sí. El diseño se adapta a pantallas estrechas, aunque para escribir textos largos suele ser más cómodo un ordenador.
+
+## 8. Seguridad y buen uso
+
+- No compartas tu contraseña ni la escribas delante de otras personas.
+- Cierra sesión al terminar, especialmente en ordenadores compartidos.
+- Los mensajes del chat y los textos de los tickets los ve el equipo y el profesorado: evita incluir datos personales innecesarios.
+- Las cuentas de demostración son solo para pruebas locales. En un entorno real deben utilizarse cuentas propias con contraseñas robustas.
+
+## 9. Créditos y licencia
+
+El proyecto se distribuye como software libre para talleres de desarrollo web. Consulta el archivo `LICENSE` incluido en el proyecto para conocer las condiciones de uso, copia y modificación. La documentación técnica de instalación, seguridad y accesibilidad está en `DESPLIEGUE.md`, `SEGURIDAD_Y_ACCESIBILIDAD.md` y `README.md`.

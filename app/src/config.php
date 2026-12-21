@@ -1,31 +1,56 @@
 <?php
+declare(strict_types=1);
+
 /**
- * app/src/config.php
- * Simulador de Equipo Fullstack - Configuración del proyecto
+ * Configuración de la aplicación.
+ *
+ * Precedencia:
+ *   1. app/src/config.local.php (opcional, no versionado; ideal para hosting)
+ *   2. Variables de entorno (DB_HOST, DB_NAME, DB_USER, DB_PASS, DB_PORT, MODE...)
+ *   3. Valores por defecto para desarrollo local
  */
+function app_config(): array
+{
+    static $config = null;
+    if (is_array($config)) {
+        return $config;
+    }
 
-// Leer configuración desde entorno o usar valores por defecto
+    $env = static function (string $key, string $default): string {
+        $value = getenv($key);
+        return ($value !== false && $value !== '') ? $value : $default;
+    };
 
-return [
-    // --- Información básica ---
-    'appName' => getenv('APP_NAME') ?? 'Simulador de Equipo Fullstack',
-    'environment' => getenv('MODE') ?? 'development', // development | production | ci
-    
-    // --- Configuración de Base de Datos ---
-    // MariaDB/MySQL 8.0+ compatible con cdmon hosted
-    'dbHost' => getenv('DB_HOST') ?? 'localhost',
-    'dbName' => getenv('DB_NAME') ?? 'simudor',
-    'dbUser' => getenv('DB_USER') ?? 'root',
-    'dbPass' => getenv('DB_PASS') ?? '',
-    
-    // --- Configuración de Servidor ---
-    'serverPort' => getenv('SERVER_PORT') ?? 80,
-    'serverProtocol' => getenv('SERVER_PROTOCOL') ?? 'http/1.1',
-    
-    // --- API Settings ---
-    'apiBaseUrl' => '/app/public/api.php',
-    'allowCors' => true, // Habilitar CORS para frontend
-    
-    // --- Debug Mode ---
-    'debugMode' => false, // Development (true) / Production (false)
-];
+    $config = [
+        'appName' => $env('APP_NAME', 'Simulador de Equipo Fullstack'),
+        'environment' => $env('MODE', 'development'),
+        'timezone' => $env('APP_TIMEZONE', 'Europe/Madrid'),
+        'db' => [
+            'host' => $env('DB_HOST', 'localhost'),
+            'port' => (int) $env('DB_PORT', '3306'),
+            'name' => $env('DB_NAME', 'simudor'),
+            'user' => $env('DB_USER', 'root'),
+            'pass' => getenv('DB_PASS') !== false ? (string) getenv('DB_PASS') : '',
+        ],
+        'security' => [
+            'session_name' => 'simulador_session',
+            'session_idle_seconds' => 7200,
+            'login_max_attempts' => 5,
+            'login_ip_max_attempts' => 8,
+            'login_window_seconds' => 900,
+            'max_body_bytes' => 65536,
+        ],
+    ];
+
+    $localFile = __DIR__ . '/config.local.php';
+    if (is_file($localFile)) {
+        $local = require $localFile;
+        if (is_array($local)) {
+            $config = array_replace_recursive($config, $local);
+        }
+    }
+
+    return $config;
+}
+
+return app_config();

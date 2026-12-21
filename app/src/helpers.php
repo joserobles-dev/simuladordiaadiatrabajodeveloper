@@ -1,61 +1,304 @@
 <?php
-// app/src/helpers.php
+declare(strict_types=1);
 
 /**
- * Función para actualizar el modo de aprendizaje de un usuario.
- * Implementa la lógica de permisos definida en el punto 9 de la especificación.
- *
- * @param PDO $pdo Instancia de conexión a la DB.
- * @param array $actor Datos del actor (ej: ['id' => 1, 'sprint_role' => 'qa']).
- * @param int $targetUserId ID del usuario.
- * @param string $mode El modo deseado ('guided' o 'free').
- * @param bool|null $lock Si es true, el profesor no puede cambiar el modo.
- * @throws InvalidArgumentException Si el modo no es válido.
- * @throws RuntimeException Si hay problemas con el usuario o los permisos.
+ * Error de aplicación con código HTTP asociado.
+ * Su mensaje es seguro para mostrarse al usuario.
  */
-function updateLearningMode(PDO $pdo, array $actor, int $targetUserId, string $mode, ?bool $lock = null): void
+final class AppException extends RuntimeException
+{
+    public readonly int $status;
+
+    public function __construct(string $message, int $status = 400)
+    {
+        parent::__construct($message);
+        $this->status = $status;
+    }
+}
+
+/** Roles válidos del sprint. */
+function valid_roles(): array
+{
+    return ['teacher', 'product_owner', 'tech_lead', 'frontend', 'backend', 'qa'];
+}
+
+/** Estados válidos de un ticket. */
+function valid_ticket_statuses(): array
+{
+    return ['backlog', 'todo', 'in_progress', 'in_review', 'blocked', 'done'];
+}
+
+/** Estados válidos de una pull request. */
+function valid_pr_statuses(): array
+{
+    return ['open', 'changes_requested', 'approved', 'merged'];
+}
+
+/** Canales de chat permitidos. */
+function valid_channels(): array
+{
+    return ['general', 'frontend', 'backend', 'qa', 'random'];
+}
+
+/** Pasos del modo guiado, en orden. */
+function valid_daily_steps(): array
+{
+    return ['daily', 'pick_ticket', 'create_branch', 'commit_work', 'open_pr', 'close_day', 'completed'];
+}
+
+function normalize_user(array $user): array
+{
+    return [
+        'id' => (int) $user['id'],
+        'name' => (string) $user['name'],
+        'email' => (string) $user['email'],
+        'sprint_role' => in_array($user['sprint_role'] ?? '', valid_roles(), true)
+            ? (string) $user['sprint_role']
+            : 'frontend',
+        'learning_mode' => in_array($user['learning_mode'] ?? '', ['guided', 'free'], true)
+            ? (string) $user['learning_mode']
+            : 'guided',
+        'mode_locked_by_teacher' => (int) ($user['mode_locked_by_teacher'] ?? 0),
+        'daily_step' => in_array($user['daily_step'] ?? '', valid_daily_steps(), true)
+            ? (string) $user['daily_step']
+            : 'daily',
+        'created_at' => $user['created_at'] ?? null,
+    ];
+}
+
+/** Posición numérica de un paso guiado (-1 si es desconocido). */
+function daily_step_rank(string $step): int
+{
+    $order = ['daily' => 0, 'pick_ticket' => 1, 'create_branch' => 2, 'commit_work' => 2, 'open_pr' => 3, 'close_day' => 4, 'completed' => 5];
+    return $order[$step] ?? -1;
+}
+
+/**
+ * En modo guiado exige haber alcanzado un paso mínimo.
+ *
+ * @throws AppException 409 si el alumno aún no ha llegado a ese paso.
+ */
+function assert_guided_progress(array $actor, int $requiredRank, string $message): void
+{
+    if (($actor['learning_mode'] ?? 'guided') !== 'guided') {
+        return;
+    }
+    if (daily_step_rank((string) ($actor['daily_step'] ?? 'daily')) < $requiredRank) {
+        throw new AppException($message, 409);
+    }
+}
+
+/**
+ * Avanza un paso del modo guiado (solo si sigue en modo guiado y en el paso esperado).
+ */
+function advance_guided_step(PDO $pdo, int $userId, string $fromStep, string $toStep): void
+{
+    $stmt = $pdo->prepare(
+        "UPDATE users
+         SET daily_step = :to_step
+         WHERE id = :id AND learning_mode = 'guided' AND daily_step = :from_step"
+    );
+    $stmt->execute([
+        ':to_step' => $toStep,
+        ':id' => $userId,
+        ':from_step' => $fromStep,
+    ]);
+}
+
+/**
+ * Valida y normaliza texto de entrada.
+ *
+ * @throws InvalidArgumentException si no cumple la longitud o contiene caracteres no válidos.
+ */
+function require_text(mixed $value, string $label, int $minBytes = 1, int $maxBytes = 2000): string
+{
+    if (!is_string($value)) {
+        throw new InvalidArgumentException(t('validation.required', ['field' => $label]));
+    }
+    $text = trim($value);
+    if (!preg_match('//u', $text)) {
+        throw new InvalidArgumentException(t('validation.encoding', ['field' => $label]));
+    }
+    $length = strlen($text);
+    if ($length < $minBytes) {
+        throw new InvalidArgumentException(t('validation.too_short', ['field' => $label]));
+    }
+    if ($length > $maxBytes) {
+        throw new InvalidArgumentException(t('validation.too_long', ['field' => $label, 'max' => $maxBytes]));
+    }
+    if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $text)) {
+        throw new InvalidArgumentException(t('validation.forbidden_chars', ['field' => $label]));
+    }
+    return $text;
+}
+
+/** Texto opcional: devuelve null si está vacío. */
+function optional_text(mixed $value, string $label, int $maxBytes = 2000): ?string
+{
+    if ($value === null) {
+        return null;
+    }
+    if (!is_string($value)) {
+        throw new InvalidArgumentException(t('validation.optional_invalid', ['field' => $label]));
+    }
+    if (trim($value) === '') {
+        return null;
+    }
+    return require_text($value, $label, 1, $maxBytes);
+}
+
+/** Valida un id numérico positivo. */
+function require_positive_int(mixed $value, string $label): int
+{
+    if (is_int($value)) {
+        $id = $value;
+    } elseif (is_string($value) && preg_match('/^[1-9][0-9]{0,9}$/', $value)) {
+        $id = (int) $value;
+    } elseif (is_float($value) && floor($value) === $value) {
+        $id = (int) $value;
+    } else {
+        throw new InvalidArgumentException(t('validation.invalid_id', ['field' => $label]));
+    }
+    if ($id < 1) {
+        throw new InvalidArgumentException(t('validation.invalid_id', ['field' => $label]));
+    }
+    return $id;
+}
+
+/**
+ * Patrón de rama exigido por el modo guiado: feat/T-204-descripcion
+ */
+function validate_branch_name(mixed $value): string
+{
+    if (!is_string($value)) {
+        throw new InvalidArgumentException(t('branch.required'));
+    }
+    $branch = trim($value);
+    if (strlen($branch) > 120) {
+        throw new InvalidArgumentException(t('branch.too_long'));
+    }
+    if (!preg_match('/^(feat|fix|docs|refactor|test)\/[A-Z]+-[0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*$/', $branch)) {
+        throw new InvalidArgumentException(t('branch.pattern'));
+    }
+    return $branch;
+}
+
+/** Nombre de rama base/destino sencillo (main, develop, release/1.0...). */
+function validate_target_branch(mixed $value): string
+{
+    if (!is_string($value)) {
+        throw new InvalidArgumentException(t('branch.target_required'));
+    }
+    $branch = trim($value);
+    if ($branch === '' || strlen($branch) > 100 || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/', $branch)) {
+        throw new InvalidArgumentException(t('branch.target_invalid'));
+    }
+    return $branch;
+}
+
+/**
+ * Actualiza el modo de aprendizaje de un usuario respetando permisos y bloqueo docente.
+ *
+ * @throws AppException 403/404
+ * @throws InvalidArgumentException 422
+ */
+function update_learning_mode(PDO $pdo, array $actor, int $targetId, string $mode, ?bool $lock = null): array
 {
     if (!in_array($mode, ['guided', 'free'], true)) {
-        throw new InvalidArgumentException('Modo no válido. Debe ser "guided" o "free".');
+        throw new InvalidArgumentException(t('api.invalid_mode'));
     }
 
-    // 1. Buscar el usuario objetivo
-    $stmt = $pdo->prepare('SELECT id, mode_locked_by_teacher FROM users WHERE id = :id');
-    $stmt->execute([':id' => $targetUserId]);
-    $target = $stmt->fetch(PDO::FETCH_ASSOC);
-
+    $stmt = $pdo->prepare(
+        'SELECT id, name, email, sprint_role, learning_mode, mode_locked_by_teacher, daily_step, created_at
+         FROM users WHERE id = :id LIMIT 1'
+    );
+    $stmt->execute([':id' => $targetId]);
+    $target = $stmt->fetch();
     if ($target === false) {
-        throw new RuntimeException('Alumno no encontrado.');
+        throw new AppException(t('user.not_found'), 404);
     }
 
-    // 2. Verificar permisos
     $isTeacher = ($actor['sprint_role'] ?? '') === 'teacher';
-    $isSelf = (int) $actor['id'] === $targetUserId;
+    $isSelf = (int) $actor['id'] === $targetId;
     $isLocked = (int) $target['mode_locked_by_teacher'] === 1;
 
-    if (!$isTeacher && (!$isSelf || $isLocked)) {
-        throw new RuntimeException('No tienes permiso para cambiar este modo.');
-    }
-
-    // 3. Ejecutar la actualización
-    if ($isTeacher && $lock !== null) {
-        $upd = $pdo->prepare(
-            'UPDATE users SET learning_mode = :mode, mode_locked_by_teacher = :locked WHERE id = :id'
-        );
-    } else {
+    if (!$isTeacher) {
+        if (!$isSelf) {
+            throw new AppException(t('mode.cannot_change_other'), 403);
+        }
+        if ($lock !== null) {
+            throw new AppException(t('mode.only_teacher_lock'), 403);
+        }
+        if ($isLocked) {
+            throw new AppException(t('mode.locked_by_teacher_api'), 403);
+        }
         $upd = $pdo->prepare('UPDATE users SET learning_mode = :mode WHERE id = :id');
-
-        $upd->execute([
-        $upd->execute([
-            ':mode' => $mode,
-            ':locked' => $lock ? 1 : 0,
-            ':id' => $targetUserId,
-        ]);
+        $upd->execute([':mode' => $mode, ':id' => $targetId]);
     } else {
-        $upd = $pdo::prepare('UPDATE users SET learning_mode = :mode WHERE id = :id');
-        $upd->execute([
-            ':mode' => $mode,
-            ':id' => $targetUserId,
-        ]);
+        if ($lock !== null) {
+            $upd = $pdo->prepare(
+                'UPDATE users SET learning_mode = :mode, mode_locked_by_teacher = :locked WHERE id = :id'
+            );
+            $upd->execute([
+                ':mode' => $mode,
+                ':locked' => $lock ? 1 : 0,
+                ':id' => $targetId,
+            ]);
+        } else {
+            $upd = $pdo->prepare('UPDATE users SET learning_mode = :mode WHERE id = :id');
+            $upd->execute([':mode' => $mode, ':id' => $targetId]);
+        }
     }
+
+    $stmt->execute([':id' => $targetId]);
+    return normalize_user($stmt->fetch() ?: $target);
+}
+
+/** ¿Puede el actor gestionar este ticket (moverlo, editarlo o asignárselo)? */
+function can_manage_ticket(array $actor, array $ticket): bool
+{
+    if (($actor['sprint_role'] ?? '') === 'teacher') {
+        return true;
+    }
+    if ($ticket['assignee_id'] === null) {
+        return true;
+    }
+    return (int) $ticket['assignee_id'] === (int) $actor['id'];
+}
+
+/** Tick de sprint activo y día de jornada calculado. */
+function current_sprint(PDO $pdo): ?array
+{
+    $stmt = $pdo->query(
+        "SELECT id, name, goal, starts_on, ends_on, status
+         FROM sprints WHERE status = 'active' ORDER BY id DESC LIMIT 1"
+    );
+    $sprint = $stmt->fetch();
+    if ($sprint === false) {
+        return null;
+    }
+
+    $today = new DateTimeImmutable('today');
+    $start = new DateTimeImmutable((string) $sprint['starts_on']);
+    $end = new DateTimeImmutable((string) $sprint['ends_on']);
+    $day = null;
+    if ($today >= $start && $today <= $end) {
+        $day = $start->diff($today)->days + 1;
+    }
+
+    return [
+        'id' => (int) $sprint['id'],
+        'name' => (string) $sprint['name'],
+        'goal' => $sprint['goal'],
+        'starts_on' => (string) $sprint['starts_on'],
+        'ends_on' => (string) $sprint['ends_on'],
+        'status' => (string) $sprint['status'],
+        'day' => $day,
+    ];
+}
+
+/** Registra un evento interno sin datos sensibles. */
+function log_app(string $message): void
+{
+    error_log('[simulador] ' . $message);
 }
