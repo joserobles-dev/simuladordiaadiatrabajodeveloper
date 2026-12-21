@@ -170,7 +170,7 @@ function build_bootstrap_data(PDO $pdo, array $user): array
     $isTeacher = $user['sprint_role'] === 'teacher';
 
     $team = [];
-    foreach ($pdo->query('SELECT id, name, email, sprint_role, learning_mode, mode_locked_by_teacher, daily_step FROM users ORDER BY id') as $member) {
+    foreach ($pdo->query('SELECT id, name, email, sprint_role, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step FROM users ORDER BY id') as $member) {
         if ($isTeacher) {
             $team[] = normalize_user($member + ['created_at' => null]);
         } else {
@@ -299,6 +299,21 @@ try {
 
             $updated = update_learning_mode(db(), $user, $targetId, $mode, $lock);
             json_response(['status' => 'success', 'message' => t('api.mode_updated'), 'user' => $updated]);
+
+        case 'set_assistant':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            $data = read_json_body();
+
+            if (!array_key_exists('enabled', $data) || !is_bool($data['enabled'])) {
+                throw new InvalidArgumentException(t('api.assistant_boolean'));
+            }
+            $enabled = $data['enabled'] ? 1 : 0;
+            $stmt = db()->prepare('UPDATE users SET assistant_enabled = :enabled WHERE id = :id');
+            $stmt->execute([':enabled' => $enabled, ':id' => (int) $user['id']]);
+
+            json_response(['status' => 'success', 'message' => t('api.assistant_updated'), 'enabled' => $enabled === 1]);
 
         case 'create_ticket':
             require_method($method, ['POST']);

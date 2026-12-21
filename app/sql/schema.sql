@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
     sprint_role ENUM('teacher', 'product_owner', 'tech_lead', 'frontend', 'backend', 'qa') NOT NULL DEFAULT 'frontend',
     learning_mode ENUM('guided', 'free') NOT NULL DEFAULT 'guided',
     mode_locked_by_teacher TINYINT(1) NOT NULL DEFAULT 0,
+    assistant_enabled TINYINT(1) NOT NULL DEFAULT 1,
     daily_step ENUM('daily', 'pick_ticket', 'create_branch', 'commit_work', 'open_pr', 'close_day', 'completed') NOT NULL DEFAULT 'daily',
     github_owner VARCHAR(100) NULL,
     github_repo VARCHAR(120) NULL,

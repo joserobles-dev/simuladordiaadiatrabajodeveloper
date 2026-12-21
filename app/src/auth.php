@@ -10,7 +10,7 @@ require_once __DIR__ . '/bootstrap.php';
 function authenticate_user(PDO $pdo, string $email, string $password): ?array
 {
     $stmt = $pdo->prepare(
-        'SELECT id, name, email, password_hash, sprint_role, learning_mode, mode_locked_by_teacher, daily_step, created_at
+        'SELECT id, name, email, password_hash, sprint_role, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, created_at
          FROM users WHERE email = :email LIMIT 1'
     );
     $stmt->execute([':email' => $email]);

@@ -37,6 +37,7 @@ La herramienta no sustituye a un equipo real de programación ni enseña a progr
 El alumnado es el usuario principal. La herramienta le ayuda a:
 
 - Saber en cada momento **qué paso toca** si trabaja en modo guiado.
+- Seguir la **guía paso a paso** del panel, que explica cada sección con lenguaje llano y analogías cotidianas.
 - Ver sus tareas y las del resto del equipo en un tablero común.
 - Practicar con roles reales: producto, liderazgo técnico, frontend, backend y calidad (QA).
 - Aprender a escribir un standup claro: qué hice ayer, qué haré hoy y qué me bloquea.
@@ -51,6 +52,7 @@ No necesita conocimientos técnicos previos para entrar: solo un correo y una co
 El profesorado usa la herramienta para acompañar y supervisar la práctica. Le ayuda a:
 
 - Ver de un vistazo el estado del sprint, los tickets, los commits y las Pull Requests.
+- Recorrer una **guía para docentes** que explica cada pantalla y cómo acompañar al grupo.
 - Decidir qué alumnado trabaja en **modo guiado** (paso a paso) y quién puede usar el **modo libre**.
 - Bloquear el cambio de modo cuando quiere que el grupo mantenga un mismo ritmo.
 - Reasignar tickets y corregir el estado del tablero.
@@ -83,9 +85,21 @@ Los responsables del centro o las familias pueden así valorar el enfoque didác
 
 Si los datos no son correctos, la página muestra un aviso claro sin indicar qué campo ha fallado. Tras varios intentos fallidos, el acceso se bloquea temporalmente por seguridad.
 
-### 4.2. Conocer el panel
+### 4.2. La guía paso a paso (asistente)
 
-Al entrar verás una cabecera con el nombre del proyecto, tu nombre, tu rol, el selector de idioma y el botón para cerrar sesión. Debajo hay una barra de navegación con siete secciones:
+La primera vez que entras al panel se abre sola una tarjeta de ayuda en la esquina inferior derecha. Es una **guía conversacional** pensada para personas que nunca han programado: explica cada sección con lenguaje llano y una analogía de la vida cotidiana, y resalta en pantalla el elemento del que habla.
+
+- Hay una guía distinta para el **alumnado** y para el **profesorado**; se elige automáticamente según tu rol.
+- La tarjeta indica **Paso X de 9** y ofrece **Anterior**, **Siguiente** y **Cerrar** (botón × o tecla `Esc`). Al avanzar, la aplicación cambia sola a la vista correspondiente y marca el control con un contorno verde.
+- La guía **no bloquea** el trabajo: es una tarjeta flotante, no una ventana modal, y puedes seguir usando el panel con el teclado o el ratón.
+- El botón **Guía** de la cabecera la vuelve a abrir siempre que quieras, empezando por el primer paso.
+- Cuando ya te sepas la rutina, pulsa **No mostrarla más al entrar**: la preferencia se guarda en tu cuenta y la guía no volverá a abrirse automáticamente. Puedes seguir abriéndola a mano con el botón **Guía**.
+- Desde esa misma tarjeta puedes pulsar **Volver a mostrarla al entrar** para reactivar el autoarranque. La preferencia se guarda en tu cuenta, así que se mantiene aunque cambies de navegador o de idioma.
+- La guía está traducida al catalán, el castellano y el inglés, como el resto de la interfaz, y respeta las preferencias de movimiento reducido, alto contraste y pantallas estrechas.
+
+### 4.3. Conocer el panel
+
+Al entrar verás una cabecera con el nombre del proyecto, tu nombre, tu rol, el selector de idioma, el botón **Guía** y el botón para cerrar sesión. Debajo hay una barra de navegación con siete secciones:
 
 1. **Resumen**: tu perfil, el sprint activo, el estado del equipo y el siguiente paso recomendado.
 2. **Tablero**: las tareas organizadas por estado (Backlog, Por hacer, En curso, En revisión, Bloqueado y Hecho).
@@ -95,7 +109,7 @@ Al entrar verás una cabecera con el nombre del proyecto, tu nombre, tu rol, el 
 6. **Equipo y modo**: quién está en el equipo, qué rol tiene y cómo se trabaja (modo guiado o libre).
 7. **Cierre de jornada**: la lista de comprobación final antes de cerrar el día.
 
-### 4.3. Modo guiado: la ruta recomendada
+### 4.4. Modo guiado: la ruta recomendada
 
 El **modo guiado** es el más adecuado para quien empieza. La aplicación propone siempre el siguiente paso y no permite saltarse los anteriores. La ruta es:
 
@@ -107,13 +121,13 @@ El **modo guiado** es el más adecuado para quien empieza. La aplicación propon
 
 En todo momento el **Resumen** indica en qué paso estás y cuál es el siguiente. Si intentas adelantar un paso, la aplicación te lo explica con un mensaje.
 
-### 4.4. Modo libre
+### 4.5. Modo libre
 
 El **modo libre** está pensado para quien ya conoce el flujo o necesita trabajar sin un orden fijo. Permite usar cualquier sección en el orden que se prefiera. El cierre de jornada sigue disponible, pero no exige completar antes toda la ruta guiada.
 
 El profesorado puede cambiar el modo de cada estudiante o bloquear el cambio. Si tu modo está bloqueado, verás un aviso y los botones de cambio permanecerán desactivados.
 
-### 4.5. El tablero y los tickets
+### 4.6. El tablero y los tickets
 
 Cada ticket muestra un código (por ejemplo `T-204`), un título, los puntos de historia, la persona responsable, la rama asociada si existe y los criterios de aceptación.
 
@@ -121,7 +135,7 @@ Cada ticket muestra un código (por ejemplo `T-204`), un título, los puntos de 
 - Si un ticket está asignado a otra persona, solo esa persona o el docente pueden modificarlo.
 - El botón **Nuevo ticket** permite crear una tarea nueva con título, puntos, estado inicial, responsable y criterios de aceptación.
 
-### 4.6. Commits y Pull Requests
+### 4.7. Commits y Pull Requests
 
 - Un **commit local** es un guardado de tu trabajo en tu rama. Queda registrado en la aplicación y puedes sincronizarlo cuando quieras.
 - La **sincronización** simula el envío a GitHub: primero queda pendiente en la cola y después pasa a sincronizado con un identificador.
@@ -129,7 +143,7 @@ Cada ticket muestra un código (por ejemplo `T-204`), un título, los puntos de 
 
 En el aula, estas acciones representan el flujo real sin necesidad de configurar cuentas externas ni repositorios reales.
 
-### 4.7. Chat y cierre
+### 4.8. Chat y cierre
 
 El chat sirve para coordinarse por canales. Se muestran los mensajes más recientes de cada canal.
 
@@ -193,6 +207,12 @@ La interfaz se ha diseñado para funcionar con teclado, lectores de pantalla, ta
 
 **¿Puedo usar el simulador desde el móvil o la tableta?**
 Sí. El diseño se adapta a pantallas estrechas, aunque para escribir textos largos suele ser más cómodo un ordenador.
+
+**¿Cómo quito la guía que se abre sola al entrar?**
+Abre la guía con el botón **Guía**, pulsa **No mostrarla más al entrar** y ciérrala. No volverá a abrirse automáticamente, pero puedes reabrirla cuando quieras con el botón **Guía**. Para que vuelva a abrirse sola, pulsa **Volver a mostrarla al entrar** dentro de la propia guía.
+
+**¿La guía es la misma para alumnado y profesorado?**
+No. El alumnado recibe una guía centrada en su recorrido diario (Resumen, Tablero, Standup, Commits, Chat, Equipo y Cierre) y el profesorado otra centrada en el seguimiento de la clase y la gestión de modos. Se elige automáticamente según el rol de la cuenta.
 
 ## 8. Seguridad y buen uso
 

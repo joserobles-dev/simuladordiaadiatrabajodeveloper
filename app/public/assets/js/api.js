@@ -99,6 +99,9 @@
             if (typeof lock === 'boolean') data.lock = lock;
             return request('set_mode', { method: 'POST', data: data });
         },
+        setAssistant: function (enabled) {
+            return request('set_assistant', { method: 'POST', data: { enabled: Boolean(enabled) } });
+        },
         createTicket: function (payload) {
             return request('create_ticket', { method: 'POST', data: payload });
         },

@@ -229,7 +229,7 @@ function current_user(): ?array
 
     try {
         $stmt = db()->prepare(
-            'SELECT id, name, email, sprint_role, learning_mode, mode_locked_by_teacher, daily_step, created_at
+            'SELECT id, name, email, sprint_role, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, created_at
              FROM users WHERE id = :id LIMIT 1'
         );
         $stmt->execute([':id' => (int) $_SESSION['user_id']]);

@@ -96,6 +96,18 @@ También se pueden usar variables de entorno (`DB_HOST`, `DB_PORT`, `DB_NAME`, `
 7. Crea las cuentas reales del aula. Los scripts web `install.php` e `init_users.php` están desactivados y bloqueados; no sirven para dar de alta usuarios.
 8. Entra en `https://puntomalgratdemar.com/simuladordiaadiatrabajodeveloper/` y verifica el login.
 
+### Actualizar una instalación existente
+
+`app/sql/schema.sql` usa `CREATE TABLE IF NOT EXISTS`, por lo que no añade columnas nuevas a tablas que ya existen. Si actualizas una instalación anterior a la incorporación del asistente, ejecuta una vez en phpMyAdmin:
+
+```sql
+ALTER TABLE users
+    ADD COLUMN assistant_enabled TINYINT(1) NOT NULL DEFAULT 1
+    AFTER mode_locked_by_teacher;
+```
+
+Las cuentas existentes quedarán con la guía automática activada (`1`). Si la columna ya existe, MariaDB devolverá un aviso de columna duplicada y no hay que hacer nada más. En Docker no hace falta: `docker compose down -v && docker compose up -d` recrea la base de datos desde el esquema actual.
+
 ### Qué hace el proyecto para funcionar en subdirectorio
 
 - `index.php` en la raíz sirve `app/public/inicio.html`, inyecta dinámicamente `<base href=".../app/public/">` según la ruta pública y autoriza los bloques inline de la portada con un `nonce` CSP por petición.

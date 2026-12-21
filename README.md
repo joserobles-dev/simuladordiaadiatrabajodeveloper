@@ -67,6 +67,7 @@ El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_US
 - **Portada editorial** (`app/public/inicio.html`) servida por el `index.php` raíz con CSP por `nonce`, `<base>` dinámico y demostración local-first del motor guiado/libre y de la cola de commits. Totalmente traducida y con selector de idioma.
 - **Acceso** (`app/public/login.php`) con formulario accesible, selector de idioma, cuentas demo plegables solo en entorno local y feedback de errores.
 - **Panel** (`app/public/index.php`) con siete vistas: Resumen, Tablero, Standup diario, Commits y PRs, Chat del equipo, Equipo y modo, y Cierre de jornada.
+- **Asistente paso a paso («Guía»)** (`app/public/index.php`, `app.js`, `app.css`): tarjeta flotante accesible con recorridos distintos para alumnado y profesorado, lenguaje llano y analogías para personas no programadoras, resaltado del elemento explicado, navegación automática entre vistas, atajos de teclado (`Esc`), autoarranque desactivable por cuenta (`users.assistant_enabled` vía `set_assistant`) y botón **Guía** en la cabecera para reabrirlo cuando se quiera.
 - **API REST JSON** (`app/public/api.php`) con PDO y consultas preparadas, CSRF, control de permisos, validación en servidor, límite de intentos de login y respuestas traducidas al idioma activo.
 - **Backend** (`app/src/`) sin frameworks: configuración por entorno, conexión PDO única, helpers de validación, autenticación con `password_hash`/`password_verify`, sesiones estrictas e i18n (`i18n.php` + diccionarios en `src/lang/`).
 - **Base de datos** (`app/sql/schema.sql`): usuarios, sprints, tickets, standups, commits locales, Pull Requests, mensajes, despliegues, wiki/ADR y retrospectiva.
@@ -129,10 +130,11 @@ Resumen de lo aplicado (detalle y checklist en [`SEGURIDAD_Y_ACCESIBILIDAD.md`](
 - Rate limit de login por sesión e IP+email, mensajes de error genéricos y `display_errors` desactivado.
 - Scripts legados `install.php` e `init_users.php` desactivados para web (solo ayuda CLI) y bloqueados por `.htaccess`.
 - WCAG 2.2 AA: skip link, landmarks, jerarquía de encabezados, foco visible, errores con `role="alert"`, estados con `aria-live`, `aria-current`, `lang`/`hreflang` en el selector de idioma, objetivos táctiles de al menos 44 px, `prefers-reduced-motion` y reflow sin scroll horizontal a 320 px.
+- La guía paso a paso es un diálogo no modal (`role="dialog"`, `aria-modal="false"`) con región `aria-live="polite"`, foco inicial en el título solo al abrirla a mano, retorno de foco al botón **Guía** al cerrarla y cierre con `Esc`.
 
 ## Notas de desarrollo
 
 - PHP de XAMPP (8.2) sirve para lint/pruebas locales básicas, pero el entorno de referencia es Docker con PHP 8.5/8.6.
 - No uses `app/public/install.php` ni `app/public/init_users.php` desde el navegador: están bloqueados y ya no crean usuarios.
-- Si cambias el esquema, actualiza `app/sql/schema.sql` y, si afecta a la demo, `docker/mysql/seed.sql`.
+- Si cambias el esquema, actualiza `app/sql/schema.sql` y, si afecta a la demo, `docker/mysql/seed.sql`. En instalaciones existentes, aplica el `ALTER TABLE` correspondiente (ver [`DESPLIEGUE.md`](DESPLIEGUE.md)).
 - Si cambias textos de interfaz, actualiza los tres diccionarios de `app/src/lang/` y regenera `app/public/assets/js/i18n.js`.

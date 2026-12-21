@@ -909,6 +909,124 @@ textarea::placeholder {
 }
 .app-footer p { margin: 0; }
 
+/* ---------- Guia pas a pas ---------- */
+
+.guide {
+    position: fixed;
+    right: clamp(.75rem, 2.5vw, 1.5rem);
+    bottom: clamp(.75rem, 2.5vw, 1.5rem);
+    z-index: 40;
+    width: min(25rem, calc(100vw - 1.5rem));
+    max-height: min(82vh, 38rem);
+    overflow-y: auto;
+    padding: 1rem 1.1rem 1.05rem;
+    background: var(--paper-raised);
+    color: var(--ink);
+    border: 1px solid var(--ink);
+    border-top: 4px solid var(--accent);
+    box-shadow: 6px 6px 0 var(--accent);
+}
+.guide-top {
+    display: flex;
+    align-items: center;
+    gap: .4rem .6rem;
+    flex-wrap: wrap;
+    margin-bottom: .55rem;
+    padding-right: 2.5rem;
+}
+.guide-progress { color: var(--neutral); }
+.guide-title {
+    margin: 0 0 .45rem;
+    padding-right: 2.2rem;
+    font-family: var(--font-serif);
+    font-size: 1.45rem;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -.01em;
+    text-wrap: balance;
+}
+.guide-title:focus { outline: none; }
+.guide-title:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.guide-body {
+    margin: 0 0 .7rem;
+    font-size: .93rem;
+    line-height: 1.55;
+}
+.guide-analogy {
+    margin: 0 0 .8rem;
+    padding: .6rem .7rem;
+    background: var(--accent-wash);
+    border-left: 3px solid var(--accent);
+}
+.guide-analogy-label {
+    display: block;
+    margin-bottom: .2rem;
+    color: var(--accent-strong);
+    font-size: .62rem;
+}
+.guide-analogy-text {
+    margin: 0;
+    font-size: .87rem;
+    line-height: 1.5;
+}
+.guide-auto-note {
+    margin: 0 0 .75rem;
+    padding: .5rem .65rem;
+    background: var(--paper);
+    border: 1px dashed var(--rule);
+    color: var(--ink-soft);
+    font-size: .8rem;
+    line-height: 1.45;
+}
+.guide-actions {
+    display: flex;
+    gap: .5rem;
+    flex-wrap: wrap;
+    margin-bottom: .55rem;
+}
+.guide-actions .btn { flex: 1 1 7rem; }
+.guide-footer { display: flex; }
+.guide-pref {
+    min-height: 2.75rem;
+    padding: .3rem 0;
+    border: 0;
+    background: none;
+    color: var(--accent-strong);
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: .18em;
+    cursor: pointer;
+}
+.guide-pref:hover { color: var(--ink); }
+.guide-pref:disabled { color: var(--neutral); cursor: not-allowed; }
+.guide-close {
+    position: absolute;
+    top: .55rem;
+    right: .55rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink);
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.guide-close:hover { background: var(--paper-muted); border-color: var(--ink); }
+
+.guide-focus {
+    outline: 3px solid var(--accent);
+    outline-offset: 4px;
+    box-shadow: 0 0 0 7px var(--accent-wash);
+}
+
 /* ---------- Adaptación responsive ---------- */
 
 @media (max-width: 900px) {
@@ -946,6 +1064,16 @@ textarea::placeholder {
     .item { padding: .7rem .75rem; }
     .item-actions .btn,
     .form-actions .btn { width: 100%; }
+    .guide {
+        left: .5rem;
+        right: .5rem;
+        bottom: .5rem;
+        width: auto;
+        max-height: 74vh;
+        padding: .85rem .9rem .9rem;
+        box-shadow: 3px 3px 0 var(--accent);
+    }
+    .guide-title { font-size: 1.25rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -958,7 +1086,7 @@ textarea::placeholder {
 }
 
 @media (forced-colors: active) {
-    .btn, input, select, textarea, .ticket-card, .item, .card, .panel, .lang-switch {
+    .btn, input, select, textarea, .ticket-card, .item, .card, .panel, .lang-switch, .guide {
         border: 2px solid ButtonText;
     }
     .nav-link[aria-current="page"], .btn-primary, .step-done .step-marker,
@@ -969,4 +1097,7 @@ textarea::placeholder {
         color: HighlightText;
     }
     :focus-visible { outline: 3px solid Highlight; }
+    .guide-focus { outline: 3px solid Highlight; outline-offset: 4px; box-shadow: none; }
+    .guide-analogy { border: 1px solid ButtonText; background: Canvas; }
+    .guide-close, .guide-pref { border: 1px solid ButtonText; }
 }

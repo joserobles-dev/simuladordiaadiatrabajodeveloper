@@ -29,7 +29,7 @@ Este documento resume los controles aplicados en el Simulador de Equipo Fullstac
 
 ### CSRF y sesiones
 
-- Token CSRF aleatorio de 256 bits en sesión. Obligatorio en todas las mutaciones (`login`, `logout`, `set_mode`, `create_ticket`, `update_ticket`, `daily_checkin`, `close_day`, `create_commit`, `sync_commit`, `create_pr`, `update_pr`, `send_message`).
+- Token CSRF aleatorio de 256 bits en sesión. Obligatorio en todas las mutaciones (`login`, `logout`, `set_mode`, `set_assistant`, `create_ticket`, `update_ticket`, `daily_checkin`, `close_day`, `create_commit`, `sync_commit`, `create_pr`, `update_pr`, `send_message`).
 - Se envía en la cabecera `X-CSRF-Token` (fetch JSON) o en el campo `csrf_token` (formulario de login) y se compara con `hash_equals()`.
 - El token se rota al autenticar; el token previo al login deja de ser válido.
 - Las cookies se emiten con `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS y `path` acotado al subdirectorio de la app.
@@ -66,7 +66,8 @@ Este documento resume los controles aplicados en el Simulador de Equipo Fullstac
 | **3.3.2 Etiquetas o instrucciones** | Etiquetas visibles, textos de ayuda (`aria-describedby`), marcadores `(opcional)` y placeholders de ejemplo que no sustituyen a la etiqueta. |
 | **3.3.3 Sugerencia ante errores** | Los mensajes de validación indican qué corregir (p. ej. patrón de rama `feat/T-204-descripcion`). |
 | **4.1.2 Nombre, función, valor** | Controles nativos con nombre accesible; `aria-pressed` en botones de modo y mostrar contraseña; `aria-expanded`/`aria-controls` en el panel de nuevo ticket; `aria-current="page"` en la navegación. |
-| **4.1.3 Mensajes de estado** | Región de estado `role="status" aria-live="polite"` para confirmaciones y región de alerta `role="alert"` para errores; sin depender de cambios visuales efímeros. |
+| **4.1.3 Mensajes de estado** | Región de estado `role="status" aria-live="polite"` para confirmaciones y región de alerta `role="alert"` para errores; sin depender de cambios visuales efímeros. La guía paso a paso anuncia cada cambio de paso en una región `aria-live="polite"` con `aria-atomic="true"`. |
+| **Guía paso a paso (asistente)** | Tarjeta no modal `role="dialog" aria-modal="false"` etiquetada por su título y descrita por su texto; no roba el foco al abrirse automáticamente, lo sitúa en el título al abrirse a mano y lo devuelve al botón **Guía** al cerrar. `Esc` la cierra (dentro o fuera de la tarjeta), los botones siguen el orden lógico del DOM, el paso activo se resalta con contorno además de texto y el estado de activación se guarda por usuario con validación booleana en servidor. |
 
 ### Contraste calculado (WCAG 2.x)
 
@@ -89,6 +90,7 @@ Este documento resume los controles aplicados en el Simulador de Equipo Fullstac
 - Comprobación de cobertura i18n: las tres tablas (`ca`, `es`, `en`) tienen las mismas claves y todas las claves usadas por PHP y JS existen.
 - E2E de API contra Docker (PHP 8.5 + MariaDB 11.4) en el subdirectorio `/simuladordiaadiatrabajodeveloper/`: login/CSRF, rate limit, flujo guiado completo, tickets, commits, sincronización, PR, chat, permisos alumno/docente, bloqueo de modo, logout y bloqueo de archivos internos.
 - E2E de navegador real (Chrome headless vía CDP): portada, login con error accesible, recorrido completo del panel por las siete vistas, creación/movimiento de tickets, commits/PR, chat, cambio de modo, cierre de jornada, panel docente con bloqueo/desbloqueo, logout y reflow a 320 px.
+- E2E de navegador del asistente: autoarranque por rol (alumno y docente), recorrido de los 9 pasos con cambio de vista y resaltado, botones Anterior/Siguiente/Cerrar, teclado real (`Tab`, `Enter`, `Esc`), foco y retorno de foco, desactivación persistente tras recargar, reactivación, API `set_assistant` (CSRF y validación), textos en catalán, castellano e inglés y reflow de la tarjeta a 320 px.
 - Comprobación de cabeceras HTTP y ausencia de errores CSP/JS en el recorrido.
 
 ## 3. Limitaciones conocidas y recomendaciones

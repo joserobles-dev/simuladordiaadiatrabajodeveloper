@@ -50,6 +50,7 @@ if ($roleLabel === $roleKey) {
                     <span class="badge" id="userRoleBadge"><?php echo e($roleLabel); ?></span>
                 </span>
                 <?php echo language_switcher(null, [], 'lang-switch lang-switch-panel'); ?>
+                <button type="button" class="btn btn-small btn-ghost" id="guideButton" aria-haspopup="dialog" aria-controls="guideCard" title="<?php echo te('guide.button_aria'); ?>"><?php echo te('guide.button'); ?></button>
                 <button type="button" class="btn btn-small btn-ghost" id="logoutButton"><?php echo te('dash.logout'); ?></button>
             </div>
         </div>
@@ -357,6 +358,30 @@ if ($roleLabel === $roleKey) {
             </div>
         </section>
     </main>
+
+    <aside class="guide" id="guideCard" role="dialog" aria-modal="false" aria-labelledby="guideTitle" aria-describedby="guideBody" hidden>
+        <div class="guide-live" aria-live="polite" aria-atomic="true">
+            <div class="guide-top">
+                <span class="guide-role badge" id="guideRole"></span>
+                <span class="guide-progress mono" id="guideProgress"></span>
+            </div>
+            <h2 class="guide-title" id="guideTitle" tabindex="-1"></h2>
+            <p class="guide-body" id="guideBody"></p>
+            <div class="guide-analogy">
+                <span class="guide-analogy-label mono" aria-hidden="true"><?php echo te('guide.analogy_label'); ?></span>
+                <p class="guide-analogy-text" id="guideAnalogy"></p>
+            </div>
+            <p class="guide-auto-note" id="guideAutoNote" hidden><?php echo te('guide.auto_off'); ?></p>
+        </div>
+        <div class="guide-actions">
+            <button type="button" class="btn btn-ghost btn-small" id="guideBack"><?php echo te('guide.back'); ?></button>
+            <button type="button" class="btn btn-primary btn-small" id="guideNext"><?php echo te('guide.next'); ?></button>
+        </div>
+        <div class="guide-footer">
+            <button type="button" class="guide-pref" id="guidePref"><?php echo te('guide.dismiss'); ?></button>
+        </div>
+        <button type="button" class="guide-close" id="guideClose" aria-label="<?php echo te('guide.close'); ?>"><span aria-hidden="true">×</span></button>
+    </aside>
 
     <footer class="app-footer">
         <p><?php echo te('app.name'); ?> · <span id="footerUser"><?php echo e($user['name']); ?></span> · <?php echo te('dash.footer_suffix'); ?></p>

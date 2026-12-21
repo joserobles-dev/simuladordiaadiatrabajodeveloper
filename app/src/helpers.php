@@ -59,6 +59,7 @@ function normalize_user(array $user): array
             ? (string) $user['learning_mode']
             : 'guided',
         'mode_locked_by_teacher' => (int) ($user['mode_locked_by_teacher'] ?? 0),
+        'assistant_enabled' => (int) ($user['assistant_enabled'] ?? 1),
         'daily_step' => in_array($user['daily_step'] ?? '', valid_daily_steps(), true)
             ? (string) $user['daily_step']
             : 'daily',
@@ -209,7 +210,7 @@ function update_learning_mode(PDO $pdo, array $actor, int $targetId, string $mod
     }
 
     $stmt = $pdo->prepare(
-        'SELECT id, name, email, sprint_role, learning_mode, mode_locked_by_teacher, daily_step, created_at
+        'SELECT id, name, email, sprint_role, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, created_at
          FROM users WHERE id = :id LIMIT 1'
     );
     $stmt->execute([':id' => $targetId]);

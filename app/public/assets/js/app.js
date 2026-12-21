@@ -22,7 +22,9 @@
         channel: 'general',
         messages: [],
         standupPrefilled: false,
-        busy: false
+        busy: false,
+        guideOpen: false,
+        guideStep: 0
     };
 
     var VIEWS = ['resumen', 'tablero', 'standup', 'commits', 'chat', 'equipo', 'cierre'];
@@ -95,6 +97,31 @@
         open_pr: { text: tr('next.open_pr.text'), view: 'commits', action: tr('next.open_pr.action') },
         close_day: { text: tr('next.close_day.text'), view: 'cierre', action: tr('next.close_day.action') },
         completed: { text: tr('next.completed.text'), view: null, action: null }
+    };
+
+    var GUIDE_STEPS = {
+        student: [
+            { view: null, target: null },
+            { view: 'resumen', target: 'resumenContent' },
+            { view: 'tablero', target: 'kanbanBoard' },
+            { view: 'standup', target: 'standupForm' },
+            { view: 'commits', target: 'commitForm' },
+            { view: 'chat', target: 'chatForm' },
+            { view: 'equipo', target: 'modeControls' },
+            { view: 'cierre', target: 'closeDayButton' },
+            { view: null, target: null }
+        ],
+        teacher: [
+            { view: null, target: null },
+            { view: 'resumen', target: 'resumenContent' },
+            { view: 'tablero', target: 'kanbanBoard' },
+            { view: 'standup', target: 'standupList' },
+            { view: 'commits', target: 'commitList' },
+            { view: 'chat', target: 'chatMessages' },
+            { view: 'equipo', target: 'teamList' },
+            { view: 'cierre', target: 'closeDayButton' },
+            { view: null, target: null }
+        ]
     };
 
     /* ---------- Utilidades DOM seguras ---------- */
@@ -942,6 +969,149 @@
         }
     }
 
+    /* ---------- Guia pas a pas ---------- */
+
+    function guideTrack() {
+        if (state.data && state.data.user && state.data.user.sprint_role === 'teacher') return 'teacher';
+        return 'student';
+    }
+
+    function guideSteps() {
+        return GUIDE_STEPS[guideTrack()];
+    }
+
+    function guideAutoEnabled() {
+        return Boolean(state.data && state.data.user && Number(state.data.user.assistant_enabled) === 1);
+    }
+
+    function clearGuideHighlight() {
+        document.querySelectorAll('.guide-focus').forEach(function (node) {
+            node.classList.remove('guide-focus');
+        });
+    }
+
+    function renderGuideAutoState() {
+        var pref = byId('guidePref');
+        var note = byId('guideAutoNote');
+        var enabled = guideAutoEnabled();
+        if (pref) pref.textContent = enabled ? tr('guide.dismiss') : tr('guide.enable_auto');
+        if (note) note.hidden = enabled;
+    }
+
+    function renderGuideStep() {
+        var steps = guideSteps();
+        if (!steps.length) return;
+        if (state.guideStep < 0) state.guideStep = 0;
+        if (state.guideStep >= steps.length) state.guideStep = steps.length - 1;
+
+        var step = steps[state.guideStep];
+        var number = state.guideStep + 1;
+        var prefix = 'guide.' + guideTrack() + '.' + number + '.';
+
+        var card = byId('guideCard');
+        if (!card) return;
+        card.hidden = false;
+
+        var role = byId('guideRole');
+        if (role) role.textContent = tr(guideTrack() === 'teacher' ? 'guide.role_teacher' : 'guide.role_student');
+        var progress = byId('guideProgress');
+        if (progress) progress.textContent = tr('guide.progress', { current: number, total: steps.length });
+        var title = byId('guideTitle');
+        if (title) title.textContent = tr(prefix + 'title');
+        var body = byId('guideBody');
+        if (body) body.textContent = tr(prefix + 'body');
+        var analogy = byId('guideAnalogy');
+        if (analogy) analogy.textContent = tr(prefix + 'analogy');
+
+        var back = byId('guideBack');
+        if (back) back.hidden = state.guideStep === 0;
+        var next = byId('guideNext');
+        if (next) next.textContent = state.guideStep === steps.length - 1 ? tr('guide.finish') : tr('guide.next');
+
+        renderGuideAutoState();
+
+        clearGuideHighlight();
+        if (step.view && VIEWS.indexOf(step.view) !== -1) {
+            activateView(step.view, false);
+        }
+        if (step.target) {
+            var target = byId(step.target);
+            if (target) {
+                target.classList.add('guide-focus');
+                if (typeof target.scrollIntoView === 'function') {
+                    var reduce = false;
+                    try {
+                        reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    } catch (error) {
+                        reduce = false;
+                    }
+                    target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+                }
+            }
+        }
+    }
+
+    function goToGuideStep(index) {
+        state.guideStep = index;
+        renderGuideStep();
+        var back = byId('guideBack');
+        var next = byId('guideNext');
+        if (back && back.hidden && document.activeElement === back && next) {
+            next.focus();
+        }
+    }
+
+    function openGuide(moveFocus) {
+        if (!state.data) return;
+        if (!guideSteps().length) return;
+        state.guideOpen = true;
+        state.guideStep = 0;
+        renderGuideStep();
+        if (moveFocus) {
+            var title = byId('guideTitle');
+            if (title) {
+                try { title.focus({ preventScroll: true }); } catch (error) { title.focus(); }
+            }
+        }
+    }
+
+    function closeGuide(returnFocus) {
+        if (!state.guideOpen) return;
+        state.guideOpen = false;
+        state.guideStep = 0;
+        clearGuideHighlight();
+        var card = byId('guideCard');
+        if (card) card.hidden = true;
+        if (returnFocus) {
+            var button = byId('guideButton');
+            if (button) button.focus();
+        }
+    }
+
+    function stepGuide(delta) {
+        var steps = guideSteps();
+        var target = state.guideStep + delta;
+        if (target >= steps.length) {
+            closeGuide(true);
+            return;
+        }
+        if (target < 0) return;
+        goToGuideStep(target);
+    }
+
+    async function handleGuidePref() {
+        var button = byId('guidePref');
+        var enable = !guideAutoEnabled();
+        await runAction(button, async function () {
+            await window.Api.setAssistant(enable);
+            if (state.data && state.data.user) {
+                state.data.user.assistant_enabled = enable ? 1 : 0;
+            }
+            renderGuideAutoState();
+            showStatus(enable ? tr('guide.auto_on_status') : tr('guide.auto_off_status'));
+        });
+    }
+
     /* ---------- Acciones ---------- */
 
     async function reloadData() {
@@ -1173,6 +1343,45 @@
         var logoutButton = byId('logoutButton');
         if (logoutButton) logoutButton.addEventListener('click', handleLogout);
 
+        var guideButton = byId('guideButton');
+        if (guideButton) {
+            guideButton.addEventListener('click', function () {
+                openGuide(true);
+            });
+        }
+        var guideClose = byId('guideClose');
+        if (guideClose) {
+            guideClose.addEventListener('click', function () {
+                closeGuide(true);
+            });
+        }
+        var guideNext = byId('guideNext');
+        if (guideNext) {
+            guideNext.addEventListener('click', function () {
+                stepGuide(1);
+            });
+        }
+        var guideBack = byId('guideBack');
+        if (guideBack) {
+            guideBack.addEventListener('click', function () {
+                stepGuide(-1);
+            });
+        }
+        var guidePref = byId('guidePref');
+        if (guidePref) {
+            guidePref.addEventListener('click', function () {
+                handleGuidePref();
+            });
+        }
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && state.guideOpen) {
+                var card = byId('guideCard');
+                var inside = Boolean(card && card.contains(document.activeElement));
+                closeGuide(inside);
+                event.preventDefault();
+            }
+        });
+
         var refreshDataButton = byId('refreshData');
         if (refreshDataButton) {
             refreshDataButton.addEventListener('click', function () {
@@ -1304,6 +1513,9 @@
             state.standupPrefilled = false;
             renderData();
             await loadMessages();
+            if (guideAutoEnabled()) {
+                openGuide(false);
+            }
         } catch (error) {
             handleError(error);
             var root = byId('resumenContent');
