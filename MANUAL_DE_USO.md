@@ -37,6 +37,7 @@ La herramienta no sustituye a un equipo real de programación ni enseña a progr
 El alumnado es el usuario principal. La herramienta le ayuda a:
 
 - Saber en cada momento **qué paso toca** si trabaja en modo guiado.
+- Practicar con el **modo Práctica**: 200 casos de ejemplo variados, explicados paso a paso y con corrección inmediata si algo no coincide.
 - Seguir la **guía paso a paso** del panel, que explica cada sección con lenguaje llano y analogías cotidianas.
 - Ver sus tareas y las del resto del equipo en un tablero común.
 - Practicar con roles reales: producto, liderazgo técnico, frontend, backend y calidad (QA).
@@ -53,6 +54,7 @@ El profesorado usa la herramienta para acompañar y supervisar la práctica. Le 
 
 - Ver de un vistazo el estado del sprint, los tickets, los commits y las Pull Requests.
 - Recorrer una **guía para docentes** que explica cada pantalla y cómo acompañar al grupo.
+- Practicar con el **modo Práctica**, incluidos los casos de acompañamiento al alumnado y de cambio de modo.
 - Decidir qué alumnado trabaja en **modo guiado** (paso a paso) y quién puede usar el **modo libre**.
 - Bloquear el cambio de modo cuando quiere que el grupo mantenga un mismo ritmo.
 - Reasignar tickets y corregir el estado del tablero.
@@ -94,12 +96,14 @@ La primera vez que entras al panel se abre sola una tarjeta de ayuda en la esqui
 - La guía **no bloquea** el trabajo: es una tarjeta flotante, no una ventana modal, y puedes seguir usando el panel con el teclado o el ratón.
 - El botón **Guía** de la cabecera la vuelve a abrir siempre que quieras, empezando por el primer paso.
 - Cuando ya te sepas la rutina, pulsa **No mostrarla más al entrar**: la preferencia se guarda en tu cuenta y la guía no volverá a abrirse automáticamente. Puedes seguir abriéndola a mano con el botón **Guía**.
-- Desde esa misma tarjeta puedes pulsar **Volver a mostrarla al entrar** para reactivar el autoarranque. La preferencia se guarda en tu cuenta, así que se mantiene aunque cambies de navegador o de idioma.
+- Si has desactivado el autoarranque, junto al botón **Guía** aparece un botón visible **Reactivar guía** para volver a activarlo con un solo clic. Desde la propia tarjeta también puedes pulsar **Volver a mostrarla al entrar**.
+- Al terminar los 9 pasos, la guía te ofrece practicar con un caso de ejemplo real (**Registrar el standup**). Puedes aceptarlo y abrir el modo Práctica en ese mismo caso, o rechazarlo por ahora.
+- La preferencia se guarda en tu cuenta, así que se mantiene aunque cambies de navegador o de idioma.
 - La guía está traducida al catalán, el castellano y el inglés, como el resto de la interfaz, y respeta las preferencias de movimiento reducido, alto contraste y pantallas estrechas.
 
 ### 4.3. Conocer el panel
 
-Al entrar verás una cabecera con el nombre del proyecto, tu nombre, tu rol, el selector de idioma, el botón **Guía** y el botón para cerrar sesión. Debajo hay una barra de navegación con siete secciones:
+Al entrar verás una cabecera con el nombre del proyecto, tu nombre, tu rol, el selector de idioma, el botón **Guía**, el botón **Práctica** y el botón para cerrar sesión. Debajo hay una barra de navegación con siete secciones:
 
 1. **Resumen**: tu perfil, el sprint activo, el estado del equipo y el siguiente paso recomendado.
 2. **Tablero**: las tareas organizadas por estado (Backlog, Por hacer, En curso, En revisión, Bloqueado y Hecho).
@@ -148,6 +152,21 @@ En el aula, estas acciones representan el flujo real sin necesidad de configurar
 El chat sirve para coordinarse por canales. Se muestran los mensajes más recientes de cada canal.
 
 La lista de comprobación del cierre repasa si has registrado el standup, si tienes un ticket en curso o terminado, si has guardado un commit y si has abierto una Pull Request. En modo guiado también comprueba que hayas llegado al último paso.
+
+### 4.9. Modo Práctica: 200 casos para entrenar
+
+El botón **Práctica** de la cabecera abre una tarjeta de entrenamiento con **200 casos de ejemplo** sobre el trabajo diario de un programador (crear un ticket, mover su estado, asignarlo, registrar el standup, guardar un commit, sincronizarlo, abrir o actualizar una Pull Request, enviar un mensaje, cambiar de modo, acompañar a un miembro o cerrar la jornada). La lista de casos es fija y variada; no necesitas preparar datos.
+
+Cada caso funciona así:
+
+- La tarjeta indica la **pantalla** en la que estás, **qué tienes que hacer** y los **datos exactos** que debes introducir en el formulario o control correspondiente. También cambia sola a la vista adecuada y resalta el elemento con el que vas a trabajar.
+- Si un dato no coincide o usas un formulario que no toca, la aplicación **no envía nada**: te muestra el error, marca el campo y te dice exactamente qué corregir. Cuando lo corriges, la acción se aplica de verdad en el simulador.
+- Cuando un caso ya estaba registrado en la aplicación (por ejemplo, un standup o un ticket que ya existe con esos mismos datos), se marca como **superado** sin repetir la acción ni duplicar información.
+- Puedes avanzar con **Siguiente caso**, saltar a **Otro caso** o pulsar **Empezar de nuevo** para vaciar tu progreso. El contador superior muestra cuántos casos llevas superados.
+- El progreso se guarda en tu navegador, separado por cuenta, así que puedes cerrar y volver más tarde en el mismo equipo sin perderlo.
+- El botón **Cerrar** (o la tecla `Esc`) cierra la práctica y devuelve el foco a la cabecera.
+
+El alumnado en modo guiado recibe casos compatibles con el momento de la ruta en el que se encuentra, y los casos de cambio de modo se ocultan si el profesorado ha bloqueado esa opción. El profesorado dispone además de casos para cambiar el modo de un miembro del equipo.
 
 ## 5. Roles del equipo
 
@@ -200,7 +219,7 @@ En modo guiado primero debes completar el standup del día. Además, un ticket a
 En modo guiado la aplicación te indica qué pasos faltan. En modo libre puedes cerrar la jornada cuando quieras.
 
 **¿Se guardan mis datos si cierro el navegador?**
-La sesión se protege con una cookie segura y caduca tras un tiempo de inactividad. En el aula, la información del sprint y de las tareas queda guardada en la base de datos del centro. La pequeña demostración de la portada (la cola de commits) se guarda solo en el navegador.
+La sesión se protege con una cookie segura y caduca tras un tiempo de inactividad. En el aula, la información del sprint y de las tareas queda guardada en la base de datos del centro. La pequeña demostración de la portada (la cola de commits) y el progreso del modo Práctica se guardan solo en el navegador; este último por cuenta, para que no se mezcle entre alumnado y profesorado.
 
 **¿Es accesible?**
 La interfaz se ha diseñado para funcionar con teclado, lectores de pantalla, tamaños de pantalla pequeños y preferencias de movimiento reducido, siguiendo criterios WCAG 2.2 AA. Si encuentras una barrera, avisa a la persona responsable del centro.
@@ -209,7 +228,10 @@ La interfaz se ha diseñado para funcionar con teclado, lectores de pantalla, ta
 Sí. El diseño se adapta a pantallas estrechas, aunque para escribir textos largos suele ser más cómodo un ordenador.
 
 **¿Cómo quito la guía que se abre sola al entrar?**
-Abre la guía con el botón **Guía**, pulsa **No mostrarla más al entrar** y ciérrala. No volverá a abrirse automáticamente, pero puedes reabrirla cuando quieras con el botón **Guía**. Para que vuelva a abrirse sola, pulsa **Volver a mostrarla al entrar** dentro de la propia guía.
+Abre la guía con el botón **Guía**, pulsa **No mostrarla más al entrar** y ciérrala. No volverá a abrirse automáticamente, pero puedes reabrirla cuando quieras con el botón **Guía**. Para que vuelva a abrirse sola, pulsa el botón **Reactivar guía** que aparece en la cabecera cuando el autoarranque está desactivado, o **Volver a mostrarla al entrar** dentro de la propia guía.
+
+**¿Qué pasa si un caso de Práctica ya estaba hecho?**
+Se marca como superado automáticamente y no se vuelve a enviar, de modo que no se duplican tickets, mensajes ni cambios. Puedes pasar al **Siguiente caso** o pulsar **Otro caso** si prefieres cambiar.
 
 **¿La guía es la misma para alumnado y profesorado?**
 No. El alumnado recibe una guía centrada en su recorrido diario (Resumen, Tablero, Standup, Commits, Chat, Equipo y Cierre) y el profesorado otra centrada en el seguimiento de la clase y la gestión de modos. Se elige automáticamente según el rol de la cuenta.

@@ -368,6 +368,24 @@ h4 { margin: 0; }
 .btn-primary { background: var(--ink); color: var(--paper); }
 .btn-primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn-ghost:hover { background: var(--ink); color: var(--paper); }
+.btn-guide {
+    border-color: var(--accent);
+    background: var(--accent-wash);
+    color: var(--accent-strong);
+}
+.btn-guide:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-reactivate {
+    border-color: var(--accent);
+    background: var(--paper-raised);
+    color: var(--accent-strong);
+}
+.btn-reactivate:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-accent {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+}
+.btn-accent:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 .btn-small {
     min-height: 2.75rem;
     padding: .45rem .7rem;
@@ -1021,11 +1039,74 @@ textarea::placeholder {
 }
 .guide-close:hover { background: var(--paper-muted); border-color: var(--ink); }
 
-.guide-focus {
+.guide-focus,
+.training-focus {
     outline: 3px solid var(--accent);
     outline-offset: 4px;
     box-shadow: 0 0 0 7px var(--accent-wash);
 }
+
+/* ---------- Mode training ---------- */
+
+.training-instruction {
+    margin: 0 0 .65rem;
+    font-size: .92rem;
+    font-weight: 600;
+    line-height: 1.5;
+}
+.training-data {
+    margin: 0 0 .75rem;
+    padding: .6rem .7rem;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+}
+.training-data-title {
+    margin: 0 0 .4rem;
+    color: var(--accent-strong);
+    font-family: var(--font-mono);
+    font-size: .64rem;
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+}
+.training-kv {
+    grid-template-columns: minmax(5.5rem, 36%) minmax(0, 1fr);
+    gap: .25rem .65rem;
+}
+.training-kv dt { padding-top: .12rem; font-size: .62rem; }
+.training-kv dd { font-size: .85rem; line-height: 1.45; }
+.training-feedback,
+.training-error {
+    margin: 0 0 .7rem;
+    padding: .55rem .65rem;
+    background: var(--accent-wash);
+    border-left: 3px solid var(--accent);
+    color: var(--ink);
+    font-size: .84rem;
+    line-height: 1.45;
+}
+.training-error {
+    background: var(--danger-wash);
+    border-left-color: var(--danger);
+}
+.training-feedback:empty,
+.training-error:empty {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+.training-footer {
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem .8rem;
+    flex-wrap: wrap;
+}
+.training-count {
+    color: var(--neutral);
+    font-size: .68rem;
+}
+.training-offer { max-height: min(82vh, 30rem); }
 
 /* ---------- Adaptación responsive ---------- */
 
@@ -1097,7 +1178,11 @@ textarea::placeholder {
         color: HighlightText;
     }
     :focus-visible { outline: 3px solid Highlight; }
-    .guide-focus { outline: 3px solid Highlight; outline-offset: 4px; box-shadow: none; }
-    .guide-analogy { border: 1px solid ButtonText; background: Canvas; }
+    .guide-focus,
+    .training-focus { outline: 3px solid Highlight; outline-offset: 4px; box-shadow: none; }
+    .guide-analogy,
+    .training-data,
+    .training-feedback,
+    .training-error { border: 1px solid ButtonText; background: Canvas; }
     .guide-close, .guide-pref { border: 1px solid ButtonText; }
 }

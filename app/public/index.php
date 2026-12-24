@@ -33,6 +33,7 @@ if ($roleLabel === $roleKey) {
     <link rel="stylesheet" href="assets/css/app.css">
     <script src="assets/js/i18n.js" defer></script>
     <script src="assets/js/api.js" defer></script>
+    <script src="assets/js/training-cases.js" defer></script>
     <script src="assets/js/app.js" defer></script>
 </head>
 <body class="app-body">
@@ -50,7 +51,9 @@ if ($roleLabel === $roleKey) {
                     <span class="badge" id="userRoleBadge"><?php echo e($roleLabel); ?></span>
                 </span>
                 <?php echo language_switcher(null, [], 'lang-switch lang-switch-panel'); ?>
-                <button type="button" class="btn btn-small btn-ghost" id="guideButton" aria-haspopup="dialog" aria-controls="guideCard" title="<?php echo te('guide.button_aria'); ?>"><?php echo te('guide.button'); ?></button>
+                <button type="button" class="btn btn-small btn-guide" id="guideButton" aria-haspopup="dialog" aria-controls="guideCard" title="<?php echo te('guide.button_aria'); ?>"><?php echo te('guide.button'); ?></button>
+                <button type="button" class="btn btn-small btn-reactivate" id="guideReactivate" hidden aria-label="<?php echo te('guide.reactivate_aria'); ?>" title="<?php echo te('guide.reactivate_aria'); ?>"><?php echo te('guide.reactivate_short'); ?></button>
+                <button type="button" class="btn btn-small btn-accent" id="trainingButton" aria-haspopup="dialog" aria-controls="trainingCard" aria-label="<?php echo te('training.button_aria'); ?>" title="<?php echo te('training.button_aria'); ?>"><?php echo te('training.button'); ?></button>
                 <button type="button" class="btn btn-small btn-ghost" id="logoutButton"><?php echo te('dash.logout'); ?></button>
             </div>
         </div>
@@ -381,6 +384,42 @@ if ($roleLabel === $roleKey) {
             <button type="button" class="guide-pref" id="guidePref"><?php echo te('guide.dismiss'); ?></button>
         </div>
         <button type="button" class="guide-close" id="guideClose" aria-label="<?php echo te('guide.close'); ?>"><span aria-hidden="true">×</span></button>
+    </aside>
+
+    <aside class="guide training-offer" id="trainingOffer" role="dialog" aria-modal="false" aria-labelledby="trainingOfferTitle" aria-describedby="trainingOfferBody" hidden>
+        <h2 class="guide-title" id="trainingOfferTitle" tabindex="-1"><?php echo te('training.offer_title'); ?></h2>
+        <p class="guide-body" id="trainingOfferBody"></p>
+        <div class="guide-actions">
+            <button type="button" class="btn btn-primary btn-small" id="trainingOfferStart"><?php echo te('training.offer_start'); ?></button>
+            <button type="button" class="btn btn-ghost btn-small" id="trainingOfferDismiss"><?php echo te('training.offer_dismiss'); ?></button>
+        </div>
+        <button type="button" class="guide-close" id="trainingOfferClose" aria-label="<?php echo te('training.offer_dismiss'); ?>"><span aria-hidden="true">×</span></button>
+    </aside>
+
+    <aside class="guide training-card" id="trainingCard" role="dialog" aria-modal="false" aria-labelledby="trainingTitle" aria-describedby="trainingInstruction" hidden>
+        <div class="guide-top">
+            <span class="badge" id="trainingBadge"><?php echo te('training.badge'); ?></span>
+            <span class="badge badge-soft" id="trainingState"></span>
+            <span class="badge badge-soft" id="trainingExampleBadge" hidden><?php echo te('training.example_badge'); ?></span>
+            <span class="guide-progress mono" id="trainingProgress"></span>
+        </div>
+        <h2 class="guide-title" id="trainingTitle" tabindex="-1"></h2>
+        <p class="training-instruction" id="trainingInstruction"></p>
+        <div class="training-data">
+            <h3 class="training-data-title" id="trainingDataTitle"><?php echo te('training.data_label'); ?></h3>
+            <dl class="kv training-kv" id="trainingData" aria-labelledby="trainingDataTitle"></dl>
+        </div>
+        <p class="training-feedback" id="trainingFeedback" role="status" aria-live="polite" aria-atomic="true"></p>
+        <p class="training-error" id="trainingError" role="alert" aria-atomic="true"></p>
+        <div class="guide-actions">
+            <button type="button" class="btn btn-ghost btn-small" id="trainingSkip"><?php echo te('training.skip'); ?></button>
+            <button type="button" class="btn btn-primary btn-small" id="trainingNext" hidden><?php echo te('training.next'); ?></button>
+        </div>
+        <div class="guide-footer training-footer">
+            <span class="mono training-count" id="trainingSolvedCount"></span>
+            <button type="button" class="guide-pref" id="trainingRestart"><?php echo te('training.restart'); ?></button>
+        </div>
+        <button type="button" class="guide-close" id="trainingClose" aria-label="<?php echo te('training.close'); ?>"><span aria-hidden="true">×</span></button>
     </aside>
 
     <footer class="app-footer">

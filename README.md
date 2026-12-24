@@ -67,7 +67,8 @@ El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_US
 - **Portada editorial** (`app/public/inicio.html`) servida por el `index.php` raíz con CSP por `nonce`, `<base>` dinámico y demostración local-first del motor guiado/libre y de la cola de commits. Totalmente traducida y con selector de idioma.
 - **Acceso** (`app/public/login.php`) con formulario accesible, selector de idioma, cuentas demo plegables solo en entorno local y feedback de errores.
 - **Panel** (`app/public/index.php`) con siete vistas: Resumen, Tablero, Standup diario, Commits y PRs, Chat del equipo, Equipo y modo, y Cierre de jornada.
-- **Asistente paso a paso («Guía»)** (`app/public/index.php`, `app.js`, `app.css`): tarjeta flotante accesible con recorridos distintos para alumnado y profesorado, lenguaje llano y analogías para personas no programadoras, resaltado del elemento explicado, navegación automática entre vistas, atajos de teclado (`Esc`), autoarranque desactivable por cuenta (`users.assistant_enabled` vía `set_assistant`) y botón **Guía** en la cabecera para reabrirlo cuando se quiera.
+- **Asistente paso a paso («Guía»)** (`app/public/index.php`, `app.js`, `app.css`): tarjeta flotante accesible con recorridos distintos para alumnado y profesorado, lenguaje llano y analogías para personas no programadoras, resaltado del elemento explicado, navegación automática entre vistas, atajos de teclado (`Esc`), autoarranque desactivable por cuenta (`users.assistant_enabled` vía `set_assistant`) y botón **Guía** en la cabecera para reabrirlo cuando se quiera. Si el autoarranque está desactivado, aparece además un botón visible **Reactivar guía** al lado de **Guía**; al completar los 9 pasos se ofrece practicar con un caso de ejemplo.
+- **Modo práctica («Práctica»)** (`app/public/assets/js/training-cases.js`, `app.js`): entrenamiento guiado con **200 casos deterministas** sobre el día a día de un programador (crear y mover tickets, asignar, standup, commits, sincronización, Pull Requests, chat, cambio de modo y cierre de jornada). Cada caso indica la pantalla, la tarea y los datos exactos que hay que introducir, valida antes de llamar a la API, corrige los errores sin modificar datos y cuenta como superado el caso que ya estuviera registrado. El progreso se guarda por usuario en `localStorage` (`sim-training-v1:<userId>`) y hay botones para **Siguiente caso**, **Otro caso** y **Empezar de nuevo**.
 - **API REST JSON** (`app/public/api.php`) con PDO y consultas preparadas, CSRF, control de permisos, validación en servidor, límite de intentos de login y respuestas traducidas al idioma activo.
 - **Backend** (`app/src/`) sin frameworks: configuración por entorno, conexión PDO única, helpers de validación, autenticación con `password_hash`/`password_verify`, sesiones estrictas e i18n (`i18n.php` + diccionarios en `src/lang/`).
 - **Base de datos** (`app/sql/schema.sql`): usuarios, sprints, tickets, standups, commits locales, Pull Requests, mensajes, despliegues, wiki/ADR y retrospectiva.
@@ -100,7 +101,7 @@ El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_US
 │       ├── login.php             # Acceso
 │       ├── index.php             # Panel protegido
 │       ├── api.php               # API JSON
-│       └── assets/               # css/app.css, css/auth.css, js/i18n.js, js/api.js, js/app.js, js/login.js
+│       └── assets/               # css/app.css, css/auth.css, js/i18n.js, js/api.js, js/app.js, js/training-cases.js, js/login.js
 ├── MANUAL_DE_USO.md              # Manual en lenguaje sencillo para personas no programadoras
 ├── DESPLIEGUE.md                 # Docker, hosting y checklist de producción
 ├── SEGURIDAD_Y_ACCESIBILIDAD.md  # Controles OWASP y WCAG 2.2 AA
@@ -131,6 +132,7 @@ Resumen de lo aplicado (detalle y checklist en [`SEGURIDAD_Y_ACCESIBILIDAD.md`](
 - Scripts legados `install.php` e `init_users.php` desactivados para web (solo ayuda CLI) y bloqueados por `.htaccess`.
 - WCAG 2.2 AA: skip link, landmarks, jerarquía de encabezados, foco visible, errores con `role="alert"`, estados con `aria-live`, `aria-current`, `lang`/`hreflang` en el selector de idioma, objetivos táctiles de al menos 44 px, `prefers-reduced-motion` y reflow sin scroll horizontal a 320 px.
 - La guía paso a paso es un diálogo no modal (`role="dialog"`, `aria-modal="false"`) con región `aria-live="polite"`, foco inicial en el título solo al abrirla a mano, retorno de foco al botón **Guía** al cerrarla y cierre con `Esc`.
+- El modo práctica reutiliza el mismo patrón de diálogo no modal (`aria-modal="false"`), anuncia los aciertos en una región `role="status"` y los errores en `role="alert"`, enfoca el campo o control que hay que corregir y guarda el progreso sin datos sensibles. Las validaciones de práctica son una ayuda didáctica en cliente: la API sigue validando permisos, CSRF y reglas del modo guiado en servidor.
 
 ## Notas de desarrollo
 

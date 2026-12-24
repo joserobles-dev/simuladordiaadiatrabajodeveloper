@@ -24,7 +24,20 @@
         standupPrefilled: false,
         busy: false,
         guideOpen: false,
-        guideStep: 0
+        guideStep: 0,
+        training: {
+            open: false,
+            offerOpen: false,
+            index: null,
+            case: null,
+            solved: false,
+            already: false,
+            lastId: null,
+            solvedIds: {},
+            loaded: false,
+            userId: null,
+            sentKey: null
+        }
     };
 
     var VIEWS = ['resumen', 'tablero', 'standup', 'commits', 'chat', 'equipo', 'cierre'];
@@ -372,6 +385,8 @@
         renderOwnMode();
         renderTeam();
         renderCloseDay();
+        renderGuideAutoState();
+        refreshTrainingHighlight();
     }
 
     /* ---------- Resumen ---------- */
@@ -680,6 +695,7 @@
                 children.push(el('div', { class: 'item-actions' },
                     el('button', {
                         type: 'button',
+                        id: 'commit-sync-' + commit.id,
                         class: 'btn btn-ghost btn-small',
                         'data-action': 'sync-commit',
                         'data-commit-id': commit.id,
@@ -784,6 +800,7 @@
         if (state.channel !== channel) return;
         state.messages = response.messages || [];
         renderChatMessages();
+        verifyTrainingOutcome();
     }
 
     /* ---------- Equipo y modo ---------- */
@@ -810,6 +827,7 @@
                 var button = el('button', {
                     type: 'button',
                     class: 'btn btn-small mode-btn' + (active ? ' is-active' : ''),
+                    'data-mode': option.key,
                     'aria-pressed': active ? 'true' : 'false',
                     disabled: lockedForStudent ? true : null
                 }, option.label);
@@ -993,9 +1011,11 @@
     function renderGuideAutoState() {
         var pref = byId('guidePref');
         var note = byId('guideAutoNote');
+        var reactivate = byId('guideReactivate');
         var enabled = guideAutoEnabled();
         if (pref) pref.textContent = enabled ? tr('guide.dismiss') : tr('guide.enable_auto');
         if (note) note.hidden = enabled;
+        if (reactivate) reactivate.hidden = enabled || !state.data;
     }
 
     function renderGuideStep() {
@@ -1064,6 +1084,8 @@
     function openGuide(moveFocus) {
         if (!state.data) return;
         if (!guideSteps().length) return;
+        if (state.training.offerOpen) closeTrainingOffer(false);
+        if (state.training.open) closeTraining(false);
         state.guideOpen = true;
         state.guideStep = 0;
         renderGuideStep();
@@ -1092,7 +1114,11 @@
         var steps = guideSteps();
         var target = state.guideStep + delta;
         if (target >= steps.length) {
-            closeGuide(true);
+            closeGuide(false);
+            if (!openTrainingOffer()) {
+                var button = byId('guideButton');
+                if (button) button.focus();
+            }
             return;
         }
         if (target < 0) return;
@@ -1112,12 +1138,1044 @@
         });
     }
 
+    async function handleReactivateGuide() {
+        var button = byId('guideReactivate');
+        await runAction(button, async function () {
+            await window.Api.setAssistant(true);
+            if (state.data && state.data.user) {
+                state.data.user.assistant_enabled = 1;
+            }
+            renderGuideAutoState();
+            showStatus(tr('guide.auto_on_status'));
+            var guideButton = byId('guideButton');
+            if (guideButton) focusTrainingNode(guideButton);
+        });
+    }
+
+    /* ---------- Mode training ---------- */
+
+    var TRAINING_STORAGE_KEY = 'sim-training-v1';
+
+    function trainingAvailable() {
+        return Boolean(window.TrainingCases && typeof window.TrainingCases.all === 'function');
+    }
+
+    function trainingCases() {
+        return trainingAvailable() ? window.TrainingCases.all() : [];
+    }
+
+    function trainingTotal() {
+        return trainingAvailable() ? (window.TrainingCases.total || trainingCases().length) : 200;
+    }
+
+    function trainingAppState() {
+        return { channel: state.channel, messages: state.messages };
+    }
+
+    function loadTrainingProgress(userId) {
+        var t = state.training;
+        var uid = userId === undefined || userId === null ? null : String(userId);
+        if (t.loaded && t.userId === uid) return;
+        t.loaded = true;
+        t.userId = uid;
+        t.solvedIds = {};
+        t.lastId = null;
+        if (uid === null) return;
+        try {
+            var raw = window.localStorage.getItem(TRAINING_STORAGE_KEY + ':' + uid);
+            if (raw) {
+                var parsed = JSON.parse(raw);
+                if (parsed && parsed.solved && typeof parsed.solved === 'object') {
+                    Object.keys(parsed.solved).forEach(function (id) {
+                        if (parsed.solved[id]) t.solvedIds[id] = true;
+                    });
+                }
+                if (parsed && typeof parsed.lastId === 'string') t.lastId = parsed.lastId;
+            }
+        } catch (error) {
+            t.solvedIds = {};
+            t.lastId = null;
+        }
+    }
+
+    function saveTrainingProgress() {
+        var t = state.training;
+        if (!t.userId) return;
+        try {
+            window.localStorage.setItem(TRAINING_STORAGE_KEY + ':' + t.userId, JSON.stringify({
+                solved: t.solvedIds,
+                lastId: t.lastId || null
+            }));
+        } catch (error) {
+            // Si el navegador bloqueja l'emmagatzematge, el training continua en memòria.
+        }
+    }
+
+    function trainingSolvedCount() {
+        return Object.keys(state.training.solvedIds).length;
+    }
+
+    function trainingResolve(spec) {
+        if (!trainingAvailable() || !spec || !state.data) return null;
+        return window.TrainingCases.resolve(spec, state.data, trainingAppState());
+    }
+
+    function trainingSpecIndex(id) {
+        var cases = trainingCases();
+        for (var i = 0; i < cases.length; i++) {
+            if (cases[i].id === id) return i;
+        }
+        return -1;
+    }
+
+    function findTrainingCase(startIndex, skipId) {
+        if (!state.data || !trainingAvailable()) return null;
+        var cases = trainingCases();
+        var total = cases.length;
+        if (!total) return null;
+        var start = ((startIndex % total) + total) % total;
+        for (var offset = 0; offset < total; offset++) {
+            var index = (start + offset) % total;
+            var spec = cases[index];
+            if (skipId && spec.id === skipId) continue;
+            if (!window.TrainingCases.isFeasible(spec, state.data)) continue;
+            var resolved = trainingResolve(spec);
+            if (!resolved) continue;
+            return { index: index, resolved: resolved };
+        }
+        return null;
+    }
+
+    function textOrEmpty(value) {
+        return String(value === null || value === undefined ? '' : value).trim();
+    }
+
+    function sameIdValue(first, second) {
+        var a = (first === null || first === undefined || first === '') ? null : Number(first);
+        var b = (second === null || second === undefined || second === '') ? null : Number(second);
+        return a === b;
+    }
+
+    function orNone(value) {
+        var text = textOrEmpty(value);
+        return text === '' ? tr('common.none') : text;
+    }
+
+    function memberNameById(id) {
+        if (id === null || id === undefined || id === '') return tr('form.unassigned');
+        var team = (state.data && state.data.team) ? state.data.team : [];
+        var member = team.find(function (item) { return Number(item.id) === Number(id); });
+        return member ? member.name : String(id);
+    }
+
+    function ticketLabelById(id) {
+        if (id === null || id === undefined || id === '') return tr('common.none');
+        var tickets = (state.data && state.data.tickets) ? state.data.tickets : [];
+        var ticket = tickets.find(function (item) { return Number(item.id) === Number(id); });
+        return ticket ? (ticket.code + ' · ' + ticket.title) : String(id);
+    }
+
+    function channelText(channel) {
+        return CHANNEL_LABELS[channel] || String(channel || '');
+    }
+
+    function modeText(mode) {
+        return mode === 'free' ? tr('mode.free') : tr('mode.guided');
+    }
+
+    function modeShortText(mode) {
+        return mode === 'free' ? tr('mode.free_short') : tr('mode.guided_short');
+    }
+
+    function lockText(value) {
+        return value ? tr('equipo.lock_on') : tr('equipo.lock_off');
+    }
+
+    function trainingExpectedSatisfied(resolved) {
+        var data = state.data;
+        if (!resolved || !data || !data.user) return false;
+        var user = data.user;
+        var expected = resolved.expected || {};
+        var tickets = data.tickets || [];
+        var commits = data.commits || [];
+        var prs = data.pull_requests || [];
+        var team = data.team || [];
+        switch (resolved.kind) {
+            case 'create_ticket':
+                return tickets.some(function (ticket) {
+                    return textOrEmpty(ticket.title) === textOrEmpty(expected.title)
+                        && Number(ticket.story_points) === Number(expected.points)
+                        && String(ticket.status) === String(expected.status)
+                        && sameIdValue(ticket.assignee_id, expected.assignee_id)
+                        && textOrEmpty(ticket.acceptance_criteria) === textOrEmpty(expected.criteria);
+                });
+            case 'update_ticket_status': {
+                var statusTicket = tickets.find(function (ticket) {
+                    return Number(ticket.id) === Number(expected.ticketId);
+                });
+                return Boolean(statusTicket && String(statusTicket.status) === String(expected.status));
+            }
+            case 'assign_ticket': {
+                var assignTicket = tickets.find(function (ticket) {
+                    return Number(ticket.id) === Number(expected.ticketId);
+                });
+                return Boolean(assignTicket && sameIdValue(assignTicket.assignee_id, expected.assignee_id));
+            }
+            case 'standup': {
+                var checkin = data.today_checkin;
+                if (!checkin) return false;
+                return textOrEmpty(checkin.yesterday_text) === textOrEmpty(expected.yesterday_text)
+                    && textOrEmpty(checkin.today_text) === textOrEmpty(expected.today_text)
+                    && textOrEmpty(checkin.blocker_text) === textOrEmpty(expected.blocker_text)
+                    && sameIdValue(checkin.blocked_ticket_id, expected.blocked_ticket_id);
+            }
+            case 'create_commit':
+                return commits.some(function (commit) {
+                    return Number(commit.user_id) === Number(user.id)
+                        && textOrEmpty(commit.branch_name) === textOrEmpty(expected.branch_name)
+                        && textOrEmpty(commit.message) === textOrEmpty(expected.message)
+                        && sameIdValue(commit.ticket_id, expected.ticket_id);
+                });
+            case 'sync_commit': {
+                var syncCommit = commits.find(function (commit) {
+                    return Number(commit.id) === Number(expected.commitId);
+                });
+                return Boolean(syncCommit && syncCommit.synced_at && syncCommit.remote_sha);
+            }
+            case 'create_pr':
+                return prs.some(function (pr) {
+                    return Number(pr.author_id) === Number(user.id)
+                        && sameIdValue(pr.ticket_id, expected.ticket_id)
+                        && textOrEmpty(pr.source_branch) === textOrEmpty(expected.source_branch)
+                        && textOrEmpty(pr.target_branch) === textOrEmpty(expected.target_branch)
+                        && textOrEmpty(pr.summary) === textOrEmpty(expected.summary)
+                        && textOrEmpty(pr.test_notes) === textOrEmpty(expected.test_notes);
+                });
+            case 'update_pr': {
+                var statusPr = prs.find(function (pr) { return Number(pr.id) === Number(expected.prId); });
+                return Boolean(statusPr && String(statusPr.status) === String(expected.status));
+            }
+            case 'send_message':
+                return state.channel === expected.channel
+                    && Array.isArray(state.messages)
+                    && state.messages.some(function (message) {
+                        return Number(message.user_id) === Number(user.id)
+                            && textOrEmpty(message.body) === textOrEmpty(expected.body);
+                    });
+            case 'own_mode':
+                return String(user.learning_mode) === String(expected.mode);
+            case 'member_mode': {
+                var member = team.find(function (item) {
+                    return Number(item.id) === Number(expected.userId);
+                });
+                return Boolean(member
+                    && String(member.learning_mode) === String(expected.mode)
+                    && (Number(member.mode_locked_by_teacher) === 1) === Boolean(expected.lock));
+            }
+            case 'close_day':
+                return String(user.daily_step) === 'completed';
+            default:
+                return false;
+        }
+    }
+
+    function clearTrainingInvalid() {
+        document.querySelectorAll('[aria-invalid="true"]').forEach(function (node) {
+            node.removeAttribute('aria-invalid');
+        });
+    }
+
+    function focusTrainingNode(node) {
+        if (!node || typeof node.focus !== 'function') return;
+        try {
+            node.focus({ preventScroll: false });
+        } catch (error) {
+            try { node.focus(); } catch (inner) { /* sense foco */ }
+        }
+    }
+
+    function focusTrainingTarget() {
+        var current = state.training.case;
+        if (!current) return;
+        var mapping = {
+            create_ticket: 'ticketTitle',
+            standup: 'yesterdayText',
+            create_commit: 'commitBranch',
+            create_pr: 'prTicket',
+            send_message: 'chatChannel',
+            close_day: 'closeDayButton'
+        };
+        if (current.kind === 'own_mode') {
+            var modeButton = document.querySelector(
+                '#modeControls .mode-btn[data-mode="' + (current.expected ? current.expected.mode : '') + '"]'
+            );
+            focusTrainingNode(modeButton || byId('trainingTitle'));
+            return;
+        }
+        var id = mapping[current.kind] || current.targetId;
+        var target = id ? byId(id) : null;
+        if (target && typeof target.focus === 'function' && target.tagName !== 'DIV') {
+            focusTrainingNode(target);
+            return;
+        }
+        focusTrainingNode(byId('trainingTitle'));
+    }
+
+    function clearTrainingError() {
+        var error = byId('trainingError');
+        if (error) error.textContent = '';
+    }
+
+    function clearTrainingMessages() {
+        clearTrainingError();
+        var feedback = byId('trainingFeedback');
+        if (feedback) feedback.textContent = '';
+    }
+
+    function showTrainingFeedback(message) {
+        clearTrainingError();
+        var feedback = byId('trainingFeedback');
+        if (feedback) feedback.textContent = message || '';
+    }
+
+    function showTrainingError(message, node) {
+        var feedback = byId('trainingFeedback');
+        if (feedback) feedback.textContent = '';
+        var error = byId('trainingError');
+        if (error) error.textContent = message || '';
+        clearTrainingInvalid();
+        if (node) {
+            if (node.tagName !== 'BUTTON') node.setAttribute('aria-invalid', 'true');
+            focusTrainingNode(node);
+        } else {
+            focusTrainingTarget();
+        }
+    }
+
+    function stopTrainingEvent(event, message, node) {
+        event.preventDefault();
+        event.stopPropagation();
+        showTrainingError(message, node);
+    }
+
+    function clearTrainingHighlight() {
+        document.querySelectorAll('.training-focus').forEach(function (node) {
+            node.classList.remove('training-focus');
+        });
+    }
+
+    function refreshTrainingHighlight() {
+        var t = state.training;
+        if (!t.open || !t.case || t.solved) return;
+        var target = t.case.targetId ? byId(t.case.targetId) : null;
+        if (target && !target.classList.contains('training-focus')) {
+            target.classList.add('training-focus');
+        }
+    }
+
+    function applyTrainingView() {
+        var t = state.training;
+        clearTrainingHighlight();
+        if (!t.open || !t.case) return;
+        var current = t.case;
+        if (current.view && VIEWS.indexOf(current.view) !== -1) {
+            activateView(current.view, false);
+        }
+        setTicketPanel(Boolean(current.openTicketPanel), false);
+        if (current.targetId) {
+            var target = byId(current.targetId);
+            if (target) {
+                target.classList.add('training-focus');
+                if (typeof target.scrollIntoView === 'function') {
+                    var reduce = false;
+                    try {
+                        reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    } catch (error) {
+                        reduce = false;
+                    }
+                    target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+                }
+            }
+        }
+    }
+
+    function renderTrainingCard() {
+        var t = state.training;
+        var card = byId('trainingCard');
+        if (!card) return;
+        card.hidden = !t.open;
+        if (!t.open) return;
+
+        var total = trainingTotal();
+        var progress = byId('trainingProgress');
+        var stateBadge = byId('trainingState');
+        var exampleBadge = byId('trainingExampleBadge');
+        var solvedCount = byId('trainingSolvedCount');
+        var skipButton = byId('trainingSkip');
+        var nextButton = byId('trainingNext');
+        var current = t.case;
+
+        if (solvedCount) solvedCount.textContent = tr('training.solved_count', { count: trainingSolvedCount() });
+
+        if (!current) {
+            if (progress) progress.textContent = '';
+            if (stateBadge) stateBadge.textContent = '';
+            if (exampleBadge) exampleBadge.hidden = true;
+            var emptyTitle = byId('trainingTitle');
+            if (emptyTitle) emptyTitle.textContent = tr('training.badge');
+            var emptyInstruction = byId('trainingInstruction');
+            if (emptyInstruction) emptyInstruction.textContent = tr('training.unavailable');
+            var emptyData = byId('trainingData');
+            if (emptyData) clear(emptyData);
+            if (skipButton) skipButton.hidden = false;
+            if (nextButton) nextButton.hidden = true;
+            return;
+        }
+
+        if (progress) {
+            progress.textContent = tr('training.progress', { current: current.number, total: total });
+        }
+        if (stateBadge) {
+            stateBadge.textContent = t.solved ? tr('training.done_badge') : tr('training.pending_badge');
+        }
+        if (exampleBadge) exampleBadge.hidden = !current.isExample;
+        var title = byId('trainingTitle');
+        if (title) title.textContent = current.title;
+        var instruction = byId('trainingInstruction');
+        if (instruction) instruction.textContent = current.instruction;
+        var dataList = byId('trainingData');
+        if (dataList) {
+            clear(dataList);
+            (current.dataRows || []).forEach(function (row) {
+                dataList.append(el('dt', null, row.label), el('dd', null, row.value));
+            });
+        }
+        if (skipButton) skipButton.hidden = t.solved;
+        if (nextButton) nextButton.hidden = !t.solved;
+    }
+
+    function loadTrainingCase(index, resolved) {
+        var t = state.training;
+        t.open = true;
+        t.index = index;
+        t.case = resolved;
+        t.already = Boolean(resolved.already);
+        t.solved = Boolean(resolved.already || t.solvedIds[resolved.id]);
+        t.lastId = resolved.id;
+        t.sentKey = null;
+        if (resolved.already) t.solvedIds[resolved.id] = true;
+        saveTrainingProgress();
+        clearTrainingInvalid();
+
+        var total = trainingTotal();
+        if (resolved.already) {
+            showTrainingFeedback(trainingSolvedCount() >= total ? tr('training.all_done') : tr('training.already_done'));
+        } else if (t.solved) {
+            showTrainingFeedback(trainingSolvedCount() >= total ? tr('training.all_done') : tr('training.success'));
+        } else {
+            clearTrainingMessages();
+        }
+
+        renderTrainingCard();
+        applyTrainingView();
+    }
+
+    function pickTrainingStart() {
+        var t = state.training;
+        var cases = trainingCases();
+        if (!cases.length) return null;
+        if (t.lastId) {
+            var lastIndex = trainingSpecIndex(t.lastId);
+            if (lastIndex !== -1) {
+                var lastSpec = cases[lastIndex];
+                if (window.TrainingCases.isFeasible(lastSpec, state.data)) {
+                    var lastResolved = trainingResolve(lastSpec);
+                    if (lastResolved) return { index: lastIndex, resolved: lastResolved };
+                }
+                var after = findTrainingCase(lastIndex + 1, null);
+                if (after) return after;
+            }
+        }
+        return findTrainingCase(0, null);
+    }
+
+    function openTraining(explicitId, moveFocus) {
+        if (!trainingAvailable() || !state.data) return;
+        loadTrainingProgress(state.data.user ? state.data.user.id : null);
+        if (state.guideOpen) closeGuide(false);
+        if (state.training.offerOpen) closeTrainingOffer(false);
+        var t = state.training;
+        t.open = true;
+        var card = byId('trainingCard');
+        if (card) card.hidden = false;
+
+        var chosen = null;
+        if (explicitId) {
+            var index = trainingSpecIndex(explicitId);
+            if (index !== -1) {
+                var spec = trainingCases()[index];
+                if (window.TrainingCases.isFeasible(spec, state.data)) {
+                    var resolved = trainingResolve(spec);
+                    if (resolved) chosen = { index: index, resolved: resolved };
+                }
+            }
+        }
+        if (!chosen) chosen = pickTrainingStart();
+        if (!chosen) {
+            t.case = null;
+            t.index = null;
+            t.solved = false;
+            t.already = false;
+            clearTrainingMessages();
+            renderTrainingCard();
+            if (moveFocus) focusTrainingNode(byId('trainingTitle'));
+            return;
+        }
+        loadTrainingCase(chosen.index, chosen.resolved);
+        if (moveFocus) focusTrainingNode(byId('trainingTitle'));
+    }
+
+    function closeTraining(returnFocus) {
+        var t = state.training;
+        if (!t.open) return;
+        t.open = false;
+        clearTrainingInvalid();
+        clearTrainingHighlight();
+        var card = byId('trainingCard');
+        if (card) card.hidden = true;
+        if (returnFocus) {
+            var button = byId('trainingButton');
+            if (button) focusTrainingNode(button);
+        }
+    }
+
+    function trainingGo(direction, skipCurrent) {
+        var t = state.training;
+        if (!t.open || !t.case) return;
+        var start = typeof t.index === 'number' ? t.index : 0;
+        var skipId = skipCurrent ? t.case.id : null;
+        var next = findTrainingCase(start + direction, skipId);
+        if (!next) {
+            showTrainingFeedback(tr('training.unavailable'));
+            return;
+        }
+        loadTrainingCase(next.index, next.resolved);
+        focusTrainingNode(byId('trainingTitle'));
+    }
+
+    function restartTraining() {
+        var t = state.training;
+        if (!t.open) return;
+        t.solvedIds = {};
+        t.lastId = null;
+        t.sentKey = null;
+        saveTrainingProgress();
+        var first = findTrainingCase(0, null);
+        if (!first) {
+            t.case = null;
+            renderTrainingCard();
+            focusTrainingNode(byId('trainingTitle'));
+            return;
+        }
+        loadTrainingCase(first.index, first.resolved);
+        focusTrainingNode(byId('trainingTitle'));
+    }
+
+    function markTrainingSolved(already) {
+        var t = state.training;
+        if (!t.case) return;
+        t.solved = true;
+        if (already) t.already = true;
+        t.solvedIds[t.case.id] = true;
+        saveTrainingProgress();
+        clearTrainingInvalid();
+        clearTrainingHighlight();
+        var total = trainingTotal();
+        if (trainingSolvedCount() >= total) {
+            showTrainingFeedback(tr('training.all_done'));
+        } else if (already) {
+            showTrainingFeedback(tr('training.already_done'));
+        } else {
+            showTrainingFeedback(tr('training.success'));
+        }
+        renderTrainingCard();
+        var nextButton = byId('trainingNext');
+        if (nextButton && !nextButton.hidden) focusTrainingNode(nextButton);
+    }
+
+    function verifyTrainingOutcome() {
+        var t = state.training;
+        if (!t.open || !t.case || t.solved) return;
+        if (trainingExpectedSatisfied(t.case)) {
+            var already = false;
+            if (t.case.kind === 'send_message') {
+                var expectedChat = t.case.expected || {};
+                var sentKey = state.channel + '|' + textOrEmpty(expectedChat.body);
+                already = t.sentKey !== sentKey;
+            }
+            t.sentKey = null;
+            markTrainingSolved(already);
+            return;
+        }
+        if (t.case.kind === 'send_message' && t.case.expected && state.channel === t.case.expected.channel) {
+            clearTrainingError();
+        }
+        refreshTrainingHighlight();
+    }
+
+    function trainingOfferCase() {
+        if (!trainingAvailable() || !state.data) return null;
+        var spec = window.TrainingCases.get('case-001');
+        if (!spec) return null;
+        return trainingResolve(spec);
+    }
+
+    function openTrainingOffer() {
+        if (!trainingAvailable() || !state.data) return false;
+        var resolved = trainingOfferCase();
+        if (!resolved) return false;
+        if (state.guideOpen) closeGuide(false);
+        state.training.offerOpen = true;
+        var body = byId('trainingOfferBody');
+        if (body) body.textContent = tr('training.offer_body', { title: resolved.title });
+        var card = byId('trainingOffer');
+        if (card) card.hidden = false;
+        focusTrainingNode(byId('trainingOfferTitle'));
+        return true;
+    }
+
+    function closeTrainingOffer(returnFocus) {
+        var t = state.training;
+        if (!t.offerOpen) return;
+        t.offerOpen = false;
+        var card = byId('trainingOffer');
+        if (card) card.hidden = true;
+        if (returnFocus) {
+            var button = byId('guideButton');
+            if (button) focusTrainingNode(button);
+        }
+    }
+
+    function activeTrainingCase() {
+        var t = state.training;
+        if (!t.open || !t.case || t.solved) return null;
+        return t.case;
+    }
+
+    function validateCreateTicketTraining(event, current, form) {
+        var titleInput = form.querySelector('#ticketTitle') || byId('ticketTitle');
+        var pointsInput = form.querySelector('#ticketPoints') || byId('ticketPoints');
+        var statusInput = form.querySelector('#ticketStatus') || byId('ticketStatus');
+        var assigneeInput = form.querySelector('#ticketAssignee') || byId('ticketAssignee');
+        var criteriaInput = form.querySelector('#ticketCriteria') || byId('ticketCriteria');
+        var expected = current.expected;
+
+        var titleValue = textOrEmpty(titleInput ? titleInput.value : '');
+        if (titleValue !== textOrEmpty(expected.title)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('form.title'),
+                expected: orNone(expected.title),
+                actual: orNone(titleValue)
+            }), titleInput);
+            return;
+        }
+        var pointsValue = textOrEmpty(pointsInput ? pointsInput.value : '');
+        if (Number(pointsValue) !== Number(expected.points)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('form.story_points'),
+                expected: String(expected.points),
+                actual: orNone(pointsValue)
+            }), pointsInput);
+            return;
+        }
+        var statusValue = statusInput ? statusInput.value : '';
+        if (statusValue !== expected.status) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('form.initial_status'),
+                expected: ticketStatusLabel(expected.status),
+                actual: ticketStatusLabel(statusValue)
+            }), statusInput);
+            return;
+        }
+        var assigneeRaw = assigneeInput ? assigneeInput.value : '';
+        var assigneeValue = assigneeRaw === '' ? null : Number(assigneeRaw);
+        if (!sameIdValue(assigneeValue, expected.assignee_id)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('form.assignee'),
+                expected: memberNameById(expected.assignee_id),
+                actual: memberNameById(assigneeValue)
+            }), assigneeInput);
+            return;
+        }
+        var criteriaValue = textOrEmpty(criteriaInput ? criteriaInput.value : '');
+        if (criteriaValue !== textOrEmpty(expected.criteria)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('form.acceptance_criteria'),
+                expected: orNone(expected.criteria),
+                actual: orNone(criteriaValue)
+            }), criteriaInput);
+        }
+    }
+
+    function validateTicketRowTraining(event, current, form) {
+        var ticketId = Number(form.getAttribute('data-ticket-id'));
+        var expected = current.expected;
+        if (ticketId !== Number(expected.ticketId)) {
+            stopTrainingEvent(event, tr('training.error_choose_ticket', { code: expected.ticketCode }), byId(current.targetId));
+            return;
+        }
+        if (current.kind === 'update_ticket_status') {
+            var statusSelect = form.querySelector('select[name="status"]');
+            var statusValue = statusSelect ? statusSelect.value : '';
+            if (statusValue !== expected.status) {
+                stopTrainingEvent(event, tr('training.error_field', {
+                    field: tr('training.field_status'),
+                    expected: ticketStatusLabel(expected.status),
+                    actual: ticketStatusLabel(statusValue)
+                }), statusSelect);
+            }
+            return;
+        }
+        var assigneeSelect = form.querySelector('select[name="assignee_id"]');
+        var assigneeRaw = assigneeSelect ? assigneeSelect.value : '';
+        var assigneeValue = assigneeRaw === '' ? null : Number(assigneeRaw);
+        if (!sameIdValue(assigneeValue, expected.assignee_id)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('form.assignee'),
+                expected: memberNameById(expected.assignee_id),
+                actual: memberNameById(assigneeValue)
+            }), assigneeSelect);
+        }
+    }
+
+    function validateStandupTraining(event, current, form) {
+        var expected = current.expected;
+        var yesterdayInput = form.querySelector('#yesterdayText');
+        var todayInput = form.querySelector('#todayText');
+        var blockerInput = form.querySelector('#blockerText');
+        var blockedInput = form.querySelector('#blockedTicket');
+
+        var yesterdayValue = textOrEmpty(yesterdayInput ? yesterdayInput.value : '');
+        if (yesterdayValue !== textOrEmpty(expected.yesterday_text)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('standup.yesterday'),
+                expected: orNone(expected.yesterday_text),
+                actual: orNone(yesterdayValue)
+            }), yesterdayInput);
+            return;
+        }
+        var todayValue = textOrEmpty(todayInput ? todayInput.value : '');
+        if (todayValue !== textOrEmpty(expected.today_text)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('standup.today'),
+                expected: orNone(expected.today_text),
+                actual: orNone(todayValue)
+            }), todayInput);
+            return;
+        }
+        var blockerValue = textOrEmpty(blockerInput ? blockerInput.value : '');
+        if (blockerValue !== textOrEmpty(expected.blocker_text)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('standup.blockers'),
+                expected: orNone(expected.blocker_text),
+                actual: orNone(blockerValue)
+            }), blockerInput);
+            return;
+        }
+        var blockedRaw = blockedInput ? blockedInput.value : '';
+        var blockedValue = blockedRaw === '' ? null : Number(blockedRaw);
+        if (!sameIdValue(blockedValue, expected.blocked_ticket_id)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('standup.blocked_ticket'),
+                expected: ticketLabelById(expected.blocked_ticket_id),
+                actual: ticketLabelById(blockedValue)
+            }), blockedInput);
+        }
+    }
+
+    function validateCommitTraining(event, current, form) {
+        var expected = current.expected;
+        var branchInput = form.querySelector('#commitBranch');
+        var ticketSelect = form.querySelector('#commitTicket');
+        var messageInput = form.querySelector('#commitMessage');
+
+        var branchValue = textOrEmpty(branchInput ? branchInput.value : '');
+        if (branchValue !== textOrEmpty(expected.branch_name)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('commits.branch'),
+                expected: orNone(expected.branch_name),
+                actual: orNone(branchValue)
+            }), branchInput);
+            return;
+        }
+        var ticketRaw = ticketSelect ? ticketSelect.value : '';
+        var ticketValue = ticketRaw === '' ? null : Number(ticketRaw);
+        if (!sameIdValue(ticketValue, expected.ticket_id)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('commits.related_ticket'),
+                expected: ticketLabelById(expected.ticket_id),
+                actual: ticketLabelById(ticketValue)
+            }), ticketSelect);
+            return;
+        }
+        var messageValue = textOrEmpty(messageInput ? messageInput.value : '');
+        if (messageValue !== textOrEmpty(expected.message)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('commits.message'),
+                expected: orNone(expected.message),
+                actual: orNone(messageValue)
+            }), messageInput);
+        }
+    }
+
+    function validatePrTraining(event, current, form) {
+        var expected = current.expected;
+        var ticketSelect = form.querySelector('#prTicket');
+        var sourceInput = form.querySelector('#prSource');
+        var targetInput = form.querySelector('#prTarget');
+        var summaryInput = form.querySelector('#prSummary');
+        var notesInput = form.querySelector('#prTestNotes');
+
+        var ticketRaw = ticketSelect ? ticketSelect.value : '';
+        var ticketValue = ticketRaw === '' ? null : Number(ticketRaw);
+        if (!sameIdValue(ticketValue, expected.ticket_id)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('commits.pr_ticket'),
+                expected: ticketLabelById(expected.ticket_id),
+                actual: ticketLabelById(ticketValue)
+            }), ticketSelect);
+            return;
+        }
+        var sourceValue = textOrEmpty(sourceInput ? sourceInput.value : '');
+        if (sourceValue !== textOrEmpty(expected.source_branch)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('commits.source'),
+                expected: orNone(expected.source_branch),
+                actual: orNone(sourceValue)
+            }), sourceInput);
+            return;
+        }
+        var targetValue = textOrEmpty(targetInput ? targetInput.value : '');
+        if (targetValue !== textOrEmpty(expected.target_branch)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('commits.target'),
+                expected: orNone(expected.target_branch),
+                actual: orNone(targetValue)
+            }), targetInput);
+            return;
+        }
+        var summaryValue = textOrEmpty(summaryInput ? summaryInput.value : '');
+        if (summaryValue !== textOrEmpty(expected.summary)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('commits.summary'),
+                expected: orNone(expected.summary),
+                actual: orNone(summaryValue)
+            }), summaryInput);
+            return;
+        }
+        var notesValue = textOrEmpty(notesInput ? notesInput.value : '');
+        if (notesValue !== textOrEmpty(expected.test_notes)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('commits.test_notes'),
+                expected: orNone(expected.test_notes),
+                actual: orNone(notesValue)
+            }), notesInput);
+        }
+    }
+
+    function validatePrUpdateTraining(event, current, form) {
+        var expected = current.expected;
+        var prId = Number(form.getAttribute('data-pr-id'));
+        if (prId !== Number(expected.prId)) {
+            stopTrainingEvent(event, tr('training.error_pr', {
+                id: expected.prId,
+                status: prStatusLabel(expected.status)
+            }), byId(current.targetId));
+            return;
+        }
+        var statusSelect = form.querySelector('select[name="status"]');
+        var statusValue = statusSelect ? statusSelect.value : '';
+        if (statusValue !== expected.status) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('training.field_pr_status'),
+                expected: prStatusLabel(expected.status),
+                actual: prStatusLabel(statusValue)
+            }), statusSelect);
+        }
+    }
+
+    function validateChatTraining(event, current, form) {
+        var expected = current.expected;
+        var channelSelect = byId('chatChannel');
+        var channelValue = channelSelect ? channelSelect.value : '';
+        if (channelValue !== expected.channel) {
+            stopTrainingEvent(event, tr('training.error_channel', {
+                channel: channelText(expected.channel)
+            }), channelSelect);
+            return;
+        }
+        var bodyInput = form.querySelector('#chatBody');
+        var bodyValue = textOrEmpty(bodyInput ? bodyInput.value : '');
+        if (bodyValue !== textOrEmpty(expected.body)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('training.field_message_body'),
+                expected: orNone(expected.body),
+                actual: orNone(bodyValue)
+            }), bodyInput);
+        }
+    }
+
+    function validateMemberTraining(event, current, form) {
+        var expected = current.expected;
+        var userId = Number(form.getAttribute('data-user-id'));
+        if (userId !== Number(expected.userId)) {
+            stopTrainingEvent(event, tr('training.error_member', { name: expected.name }), byId(current.targetId));
+            return;
+        }
+        var modeSelect = form.querySelector('select[name="mode"]');
+        var modeValue = modeSelect ? modeSelect.value : '';
+        if (modeValue !== expected.mode) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('training.field_mode'),
+                expected: modeShortText(expected.mode),
+                actual: modeShortText(modeValue)
+            }), modeSelect);
+            return;
+        }
+        var lockInput = form.querySelector('input[name="lock"]');
+        var lockValue = Boolean(lockInput && lockInput.checked);
+        if (lockValue !== Boolean(expected.lock)) {
+            stopTrainingEvent(event, tr('training.error_field', {
+                field: tr('training.field_lock'),
+                expected: lockText(Boolean(expected.lock)),
+                actual: lockText(lockValue)
+            }), lockInput);
+        }
+    }
+
+    function handleTrainingSubmitCapture(event) {
+        var current = activeTrainingCase();
+        if (!current) return;
+        var form = event.target;
+        if (!form || form.tagName !== 'FORM') return;
+
+        if (form.id === 'ticketForm') {
+            if (current.kind !== 'create_ticket') {
+                stopTrainingEvent(event, tr('training.error_wrong_action'), null);
+                return;
+            }
+            validateCreateTicketTraining(event, current, form);
+            return;
+        }
+        if (form.classList.contains('ticket-form')) {
+            if (current.kind !== 'update_ticket_status' && current.kind !== 'assign_ticket') {
+                stopTrainingEvent(event, tr('training.error_wrong_action'), null);
+                return;
+            }
+            validateTicketRowTraining(event, current, form);
+            return;
+        }
+        if (form.id === 'standupForm') {
+            if (current.kind !== 'standup') {
+                stopTrainingEvent(event, tr('training.error_wrong_action'), null);
+                return;
+            }
+            validateStandupTraining(event, current, form);
+            return;
+        }
+        if (form.id === 'commitForm') {
+            if (current.kind !== 'create_commit') {
+                stopTrainingEvent(event, tr('training.error_wrong_action'), null);
+                return;
+            }
+            validateCommitTraining(event, current, form);
+            return;
+        }
+        if (form.id === 'prForm') {
+            if (current.kind !== 'create_pr') {
+                stopTrainingEvent(event, tr('training.error_wrong_action'), null);
+                return;
+            }
+            validatePrTraining(event, current, form);
+            return;
+        }
+        if (form.classList.contains('pr-status-form')) {
+            if (current.kind !== 'update_pr') {
+                stopTrainingEvent(event, tr('training.error_wrong_action'), null);
+                return;
+            }
+            validatePrUpdateTraining(event, current, form);
+            return;
+        }
+        if (form.id === 'chatForm') {
+            if (current.kind !== 'send_message') {
+                stopTrainingEvent(event, tr('training.error_wrong_action'), null);
+                return;
+            }
+            validateChatTraining(event, current, form);
+            return;
+        }
+        if (form.classList.contains('member-form')) {
+            if (current.kind !== 'member_mode') {
+                stopTrainingEvent(event, tr('training.error_wrong_action'), null);
+                return;
+            }
+            validateMemberTraining(event, current, form);
+        }
+    }
+
+    function handleTrainingClickCapture(event) {
+        var current = activeTrainingCase();
+        if (!current) return;
+        var target = event.target;
+        if (!target || !target.closest) return;
+
+        var modeButton = target.closest('#modeControls .mode-btn');
+        if (modeButton) {
+            if (current.kind !== 'own_mode') {
+                stopTrainingEvent(event, tr('training.error_wrong_action'), null);
+                return;
+            }
+            var modeValue = modeButton.getAttribute('data-mode') || '';
+            if (modeValue !== current.expected.mode) {
+                var correctButton = document.querySelector(
+                    '#modeControls .mode-btn[data-mode="' + current.expected.mode + '"]'
+                );
+                stopTrainingEvent(event, tr('training.error_mode', {
+                    mode: modeText(current.expected.mode)
+                }), correctButton || modeButton);
+            }
+            return;
+        }
+
+        var syncButton = target.closest('button[data-action="sync-commit"]');
+        if (syncButton) {
+            if (current.kind !== 'sync_commit') {
+                stopTrainingEvent(event, tr('training.error_wrong_action'), null);
+                return;
+            }
+            var commitId = Number(syncButton.getAttribute('data-commit-id'));
+            if (commitId !== Number(current.expected.commitId)) {
+                stopTrainingEvent(event, tr('training.error_sync', {
+                    branch: current.expected.branch_name
+                }), byId(current.targetId) || syncButton);
+            }
+            return;
+        }
+
+        var closeButton = target.closest('#closeDayButton');
+        if (closeButton && current.kind !== 'close_day') {
+            stopTrainingEvent(event, tr('training.error_wrong_action'), null);
+        }
+    }
+
     /* ---------- Acciones ---------- */
 
     async function reloadData() {
         var data = await window.Api.bootstrap();
         state.data = data;
         renderData();
+        verifyTrainingOutcome();
     }
 
     function setTicketPanel(open, moveFocus) {
@@ -1127,8 +2185,10 @@
         panel.hidden = !open;
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (open) {
-            var title = byId('ticketTitle');
-            if (title) title.focus();
+            if (moveFocus) {
+                var title = byId('ticketTitle');
+                if (title) title.focus();
+            }
         } else if (moveFocus && toggle) {
             toggle.focus();
         }
@@ -1142,6 +2202,7 @@
             return;
         }
         var button = form.querySelector('button[type="submit"]');
+        var wasTrainingPending = Boolean(activeTrainingCase());
         await runAction(button, async function () {
             var fd = new FormData(form);
             var assigneeRaw = String(fd.get('assignee_id') || '');
@@ -1156,8 +2217,13 @@
             setTicketPanel(false, false);
             showStatus(response.message || tr('app.ticket_created_fallback'));
             await reloadData();
-            var toggle = byId('toggleTicketForm');
-            if (toggle) toggle.focus();
+            if (wasTrainingPending && state.training.open && state.training.solved) {
+                var trainingNextButton = byId('trainingNext');
+                if (trainingNextButton) focusTrainingNode(trainingNextButton);
+            } else {
+                var toggle = byId('toggleTicketForm');
+                if (toggle) toggle.focus();
+            }
         });
     }
 
@@ -1288,12 +2354,19 @@
             if (textarea) textarea.focus();
             return;
         }
+        var wasTrainingPending = Boolean(activeTrainingCase());
         await runAction(button, async function () {
             var response = await window.Api.sendMessage(state.channel, body);
             if (textarea) textarea.value = '';
+            state.training.sentKey = state.channel + '|' + body;
             showStatus(response.message || tr('app.message_sent_fallback'));
             await loadMessages();
-            if (textarea) textarea.focus();
+            if (wasTrainingPending && state.training.open && state.training.solved) {
+                var trainingNextButton = byId('trainingNext');
+                if (trainingNextButton) focusTrainingNode(trainingNextButton);
+            } else if (textarea) {
+                textarea.focus();
+            }
         });
     }
 
@@ -1349,6 +2422,12 @@
                 openGuide(true);
             });
         }
+        var guideReactivate = byId('guideReactivate');
+        if (guideReactivate) {
+            guideReactivate.addEventListener('click', function () {
+                handleReactivateGuide();
+            });
+        }
         var guideClose = byId('guideClose');
         if (guideClose) {
             guideClose.addEventListener('click', function () {
@@ -1373,14 +2452,82 @@
                 handleGuidePref();
             });
         }
+
+        var trainingButton = byId('trainingButton');
+        if (trainingButton) {
+            trainingButton.addEventListener('click', function () {
+                openTraining(null, true);
+            });
+        }
+        var trainingClose = byId('trainingClose');
+        if (trainingClose) {
+            trainingClose.addEventListener('click', function () {
+                closeTraining(true);
+            });
+        }
+        var trainingNext = byId('trainingNext');
+        if (trainingNext) {
+            trainingNext.addEventListener('click', function () {
+                trainingGo(1, false);
+            });
+        }
+        var trainingSkip = byId('trainingSkip');
+        if (trainingSkip) {
+            trainingSkip.addEventListener('click', function () {
+                trainingGo(1, true);
+            });
+        }
+        var trainingRestart = byId('trainingRestart');
+        if (trainingRestart) {
+            trainingRestart.addEventListener('click', function () {
+                restartTraining();
+            });
+        }
+        var offerStart = byId('trainingOfferStart');
+        if (offerStart) {
+            offerStart.addEventListener('click', function () {
+                openTraining('case-001', true);
+            });
+        }
+        var offerDismiss = byId('trainingOfferDismiss');
+        if (offerDismiss) {
+            offerDismiss.addEventListener('click', function () {
+                closeTrainingOffer(true);
+            });
+        }
+        var offerClose = byId('trainingOfferClose');
+        if (offerClose) {
+            offerClose.addEventListener('click', function () {
+                closeTrainingOffer(true);
+            });
+        }
+
         document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape' && state.guideOpen) {
+            if (event.key !== 'Escape') return;
+            if (state.training.open) {
+                var trainingCard = byId('trainingCard');
+                var trainingInside = Boolean(trainingCard && trainingCard.contains(document.activeElement));
+                closeTraining(trainingInside);
+                event.preventDefault();
+                return;
+            }
+            if (state.training.offerOpen) {
+                var offerCard = byId('trainingOffer');
+                var offerInside = Boolean(offerCard && offerCard.contains(document.activeElement));
+                closeTrainingOffer(offerInside);
+                event.preventDefault();
+                return;
+            }
+            if (state.guideOpen) {
                 var card = byId('guideCard');
                 var inside = Boolean(card && card.contains(document.activeElement));
                 closeGuide(inside);
                 event.preventDefault();
             }
         });
+
+        document.addEventListener('submit', handleTrainingSubmitCapture, true);
+        document.addEventListener('click', handleTrainingClickCapture, true);
 
         var refreshDataButton = byId('refreshData');
         if (refreshDataButton) {
