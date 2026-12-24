@@ -58,6 +58,7 @@ El profesorado usa la herramienta para acompañar y supervisar la práctica. Le 
 - Decidir qué alumnado trabaja en **modo guiado** (paso a paso) y quién puede usar el **modo libre**.
 - Bloquear el cambio de modo cuando quiere que el grupo mantenga un mismo ritmo.
 - Reasignar tickets y corregir el estado del tablero.
+- **Reiniciar la base de datos** desde la cabecera, con confirmación explícita y copia de seguridad previa, para dejar el aula en el estado inicial entre grupos o al empezar un taller.
 - Revisar el standup del día y los mensajes de los canales del equipo.
 - Cambiar el estado de una Pull Request o acompañar su revisión.
 - Cerrar la jornada y detectar quién necesita ayuda.
@@ -168,6 +169,21 @@ Cada caso funciona así:
 
 El alumnado en modo guiado recibe casos compatibles con el momento de la ruta en el que se encuentra, y los casos de cambio de modo se ocultan si el profesorado ha bloqueado esa opción. El profesorado dispone además de casos para cambiar el modo de un miembro del equipo.
 
+### 4.10. Reiniciar la base de datos (solo docente)
+
+En la cabecera del panel, el profesorado ve el botón **Reiniciar la base de datos**. Es una acción reservada al rol docente: el alumnado no ve el botón y, aunque intentara llamar a la API, el servidor lo rechaza.
+
+Al pulsarlo se abre un diálogo que explica lo que va a ocurrir y pide una confirmación explícita:
+
+- Se crea **primero una copia de seguridad SQL completa** en el servidor, en la carpeta protegida `app/storage/backups/`. La web no permite descargar ni listar esas copias (responden `403`).
+- Si la copia de seguridad falla, **no se toca nada**: la base de datos queda exactamente como estaba y se muestra el error.
+- Solo si la copia se crea correctamente se borran las tablas y vistas y se recarga el esquema y los datos iniciales configurados (en la demostración local, el seed de ejemplo; en producción, solo el esquema salvo configuración propia).
+- Si tu cuenta no existe en el estado inicial restaurado, la aplicación cerrará la sesión y te pedirá entrar de nuevo. El alumnado debe saber que todo su trabajo del sprint se habrá borrado y que quizá tenga que volver a iniciar sesión.
+
+Hay que marcar la casilla de confirmación para habilitar el botón de reinicio. La lista de avisos indica dónde se guardará la copia, que se perderán los datos actuales y que el alumnado tendrá que volver a iniciar sesión. Se puede cerrar sin hacer nada con **Cancelar**, con la `X` o con la tecla `Esc`. Al terminar correctamente se muestra el nombre del archivo de copia para poder localizarlo si hace falta restaurar un estado anterior.
+
+En un aula, una rutina recomendable es reiniciar entre grupos y guardar las copias fuera de la carpeta pública o descargarlas por un canal administrativo seguro, ya que pueden contener correos y datos del alumnado.
+
 ## 5. Roles del equipo
 
 | Rol | En qué colabora |
@@ -236,12 +252,17 @@ Se marca como superado automáticamente y no se vuelve a enviar, de modo que no 
 **¿La guía es la misma para alumnado y profesorado?**
 No. El alumnado recibe una guía centrada en su recorrido diario (Resumen, Tablero, Standup, Commits, Chat, Equipo y Cierre) y el profesorado otra centrada en el seguimiento de la clase y la gestión de modos. Se elige automáticamente según el rol de la cuenta.
 
+**¿Quién puede reiniciar la base de datos y qué pasa con mis datos?**
+Solo el profesorado. Al reiniciar se guarda antes una copia SQL de seguridad en el servidor y después se deja la base de datos en el estado inicial; se borran los tickets, mensajes, commits, PR y cambios de modo realizados. Si la copia falla, el reinicio se cancela. Si tu cuenta no vuelve a existir en el estado inicial, la aplicación cerrará tu sesión y tendrás que entrar de nuevo. Si sois alumnado y necesitáis recuperar algo, pedídselo al profesorado, que puede consultar la copia si la conserva.
+
 ## 8. Seguridad y buen uso
 
 - No compartas tu contraseña ni la escribas delante de otras personas.
 - Cierra sesión al terminar, especialmente en ordenadores compartidos.
 - Los mensajes del chat y los textos de los tickets los ve el equipo y el profesorado: evita incluir datos personales innecesarios.
 - Las cuentas de demostración son solo para pruebas locales. En un entorno real deben utilizarse cuentas propias con contraseñas robustas.
+- Si eres docente, antes de **Reiniciar la base de datos** asegúrate de que no hay trabajo del grupo pendiente de guardar: la copia de seguridad previa permite recuperarlo si la conservas, pero el reinicio borra los datos de la aplicación.
+- Las copias de seguridad de la base de datos contienen datos personales del alumnado: no las compartas ni las dejes en equipos públicos.
 
 ## 9. Créditos y licencia
 

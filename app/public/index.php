@@ -16,6 +16,7 @@ if ($user === null) {
 }
 
 $csrf = csrf_token();
+$isTeacher = ($user['sprint_role'] === 'teacher');
 $roleKey = 'role.' . $user['sprint_role'];
 $roleLabel = t($roleKey);
 if ($roleLabel === $roleKey) {
@@ -54,6 +55,9 @@ if ($roleLabel === $roleKey) {
                 <button type="button" class="btn btn-small btn-guide" id="guideButton" aria-haspopup="dialog" aria-controls="guideCard" title="<?php echo te('guide.button_aria'); ?>"><?php echo te('guide.button'); ?></button>
                 <button type="button" class="btn btn-small btn-reactivate" id="guideReactivate" hidden aria-label="<?php echo te('guide.reactivate_aria'); ?>" title="<?php echo te('guide.reactivate_aria'); ?>"><?php echo te('guide.reactivate_short'); ?></button>
                 <button type="button" class="btn btn-small btn-accent" id="trainingButton" aria-haspopup="dialog" aria-controls="trainingCard" aria-label="<?php echo te('training.button_aria'); ?>" title="<?php echo te('training.button_aria'); ?>"><?php echo te('training.button'); ?></button>
+                <?php if ($isTeacher): ?>
+                <button type="button" class="btn btn-small btn-danger-outline" id="resetDatabaseButton" aria-haspopup="dialog" aria-controls="resetDialog" title="<?php echo te('reset.button_title'); ?>"><?php echo te('reset.button'); ?></button>
+                <?php endif; ?>
                 <button type="button" class="btn btn-small btn-ghost" id="logoutButton"><?php echo te('dash.logout'); ?></button>
             </div>
         </div>
@@ -421,6 +425,33 @@ if ($roleLabel === $roleKey) {
         </div>
         <button type="button" class="guide-close" id="trainingClose" aria-label="<?php echo te('training.close'); ?>"><span aria-hidden="true">×</span></button>
     </aside>
+
+    <?php if ($isTeacher): ?>
+    <div class="modal-backdrop" id="resetDialog" hidden>
+        <section class="modal-panel" id="resetDialogPanel" role="dialog" aria-modal="true" aria-labelledby="resetDialogTitle" aria-describedby="resetDialogBody">
+            <button type="button" class="modal-close" id="resetDialogClose" aria-label="<?php echo te('reset.close_aria'); ?>"><span aria-hidden="true">×</span></button>
+            <h2 class="modal-title" id="resetDialogTitle" tabindex="-1"><?php echo te('reset.dialog_title'); ?></h2>
+            <p class="modal-body" id="resetDialogBody"><?php echo te('reset.dialog_body'); ?></p>
+            <ul class="reset-points">
+                <li><?php echo te('reset.point_backup'); ?></li>
+                <li><?php echo te('reset.point_destroy'); ?></li>
+                <li><?php echo te('reset.point_restore'); ?></li>
+                <li><?php echo te('reset.point_session'); ?></li>
+            </ul>
+            <p class="reset-error" id="resetError" role="alert" tabindex="-1" hidden></p>
+            <form id="resetForm" class="reset-form">
+                <label class="reset-check" for="resetConfirmCheck">
+                    <input type="checkbox" id="resetConfirmCheck" name="confirm" value="1">
+                    <span><?php echo te('reset.confirm_label'); ?></span>
+                </label>
+                <div class="form-actions modal-actions">
+                    <button type="button" class="btn btn-ghost" id="resetCancel"><?php echo te('reset.cancel'); ?></button>
+                    <button type="submit" class="btn btn-danger" id="resetConfirmButton" disabled><?php echo te('reset.confirm_button'); ?></button>
+                </div>
+            </form>
+        </section>
+    </div>
+    <?php endif; ?>
 
     <footer class="app-footer">
         <p><?php echo te('app.name'); ?> · <span id="footerUser"><?php echo e($user['name']); ?></span> · <?php echo te('dash.footer_suffix'); ?></p>

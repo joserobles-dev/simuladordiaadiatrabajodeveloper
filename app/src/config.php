@@ -21,9 +21,12 @@ function app_config(): array
         return ($value !== false && $value !== '') ? $value : $default;
     };
 
+    $environment = $env('MODE', 'development');
+    $demoSeed = dirname(__DIR__, 2) . '/docker/mysql/seed.sql';
+
     $config = [
         'appName' => $env('APP_NAME', 'Simulador de Equipo Fullstack'),
-        'environment' => $env('MODE', 'development'),
+        'environment' => $environment,
         'timezone' => $env('APP_TIMEZONE', 'Europe/Madrid'),
         'db' => [
             'host' => $env('DB_HOST', 'localhost'),
@@ -39,6 +42,14 @@ function app_config(): array
             'login_ip_max_attempts' => 8,
             'login_window_seconds' => 900,
             'max_body_bytes' => 65536,
+        ],
+        // Reinicio de la BD desde el panel docente. En desarrollo/demo local se
+        // recargan esquema y seed de ejemplo; en producción solo se aplica el
+        // esquema salvo que se configure un 'seed_file' propio explícitamente.
+        'reset' => [
+            'backup_dir' => dirname(__DIR__) . '/storage/backups',
+            'schema_file' => __DIR__ . '/../sql/schema.sql',
+            'seed_file' => $environment === 'production' ? false : $demoSeed,
         ],
     ];
 

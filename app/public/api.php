@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/auth.php';
+require_once __DIR__ . '/../src/reset.php';
 
 start_app_session();
 init_locale();
@@ -314,6 +315,33 @@ try {
             $stmt->execute([':enabled' => $enabled, ':id' => (int) $user['id']]);
 
             json_response(['status' => 'success', 'message' => t('api.assistant_updated'), 'enabled' => $enabled === 1]);
+
+        case 'reset_database':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+
+            if (($user['sprint_role'] ?? '') !== 'teacher') {
+                throw new AppException(t('api.reset_forbidden'), 403);
+            }
+            $data = read_json_body();
+            if (!array_key_exists('confirm', $data) || $data['confirm'] !== true) {
+                throw new InvalidArgumentException(t('api.reset_confirm_required'));
+            }
+
+            $config = app_config();
+            $resetConfig = isset($config['reset']) && is_array($config['reset']) ? $config['reset'] : [];
+            $result = reset_database_with_backup(db(), $resetConfig);
+            $newCsrf = rotate_csrf_token();
+
+            json_response([
+                'status' => 'success',
+                'message' => t('api.database_reset', ['file' => $result['backup']['name']]),
+                'backup' => $result['backup'],
+                'tables' => $result['tables'],
+                'seeded' => $result['seeded'],
+                'csrf_token' => $newCsrf,
+            ]);
 
         case 'create_ticket':
             require_method($method, ['POST']);

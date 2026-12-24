@@ -32,6 +32,8 @@ Cuentas de ejemplo (solo entorno local):
 
 Para reiniciar la base de datos desde cero: `docker compose down -v && docker compose up -d --build`.
 
+El profesorado también dispone del botón **Reiniciar la base de datos** en la cabecera del panel: pide confirmación explícita en un diálogo modal, crea antes una copia de seguridad SQL completa en `app/storage/backups/` (carpeta bloqueada por web) y solo después recarga `app/sql/schema.sql` y el seed configurado. En Docker (entorno `development`) recarga el seed de ejemplo; en producción (`MODE=production`) solo aplica el esquema salvo que se configure un `seed_file` propio.
+
 ### Hosting compartido (cdmon u otro Apache + PHP)
 
 1. Sube el proyecto a `public_html/simuladordiaadiatrabajodeveloper/`.
@@ -69,6 +71,7 @@ El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_US
 - **Panel** (`app/public/index.php`) con siete vistas: Resumen, Tablero, Standup diario, Commits y PRs, Chat del equipo, Equipo y modo, y Cierre de jornada.
 - **Asistente paso a paso («Guía»)** (`app/public/index.php`, `app.js`, `app.css`): tarjeta flotante accesible con recorridos distintos para alumnado y profesorado, lenguaje llano y analogías para personas no programadoras, resaltado del elemento explicado, navegación automática entre vistas, atajos de teclado (`Esc`), autoarranque desactivable por cuenta (`users.assistant_enabled` vía `set_assistant`) y botón **Guía** en la cabecera para reabrirlo cuando se quiera. Si el autoarranque está desactivado, aparece además un botón visible **Reactivar guía** al lado de **Guía**; al completar los 9 pasos se ofrece practicar con un caso de ejemplo.
 - **Modo práctica («Práctica»)** (`app/public/assets/js/training-cases.js`, `app.js`): entrenamiento guiado con **200 casos deterministas** sobre el día a día de un programador (crear y mover tickets, asignar, standup, commits, sincronización, Pull Requests, chat, cambio de modo y cierre de jornada). Cada caso indica la pantalla, la tarea y los datos exactos que hay que introducir, valida antes de llamar a la API, corrige los errores sin modificar datos y cuenta como superado el caso que ya estuviera registrado. El progreso se guarda por usuario en `localStorage` (`sim-training-v1:<userId>`) y hay botones para **Siguiente caso**, **Otro caso** y **Empezar de nuevo**.
+- **Reinicio de base de datos con copia previa (solo docente)** (`app/src/reset.php`, `api.php`, `app.js`, `app.css`): botón visible en la cabecera solo para el rol docente, diálogo modal accesible con confirmación obligatoria (casilla + botón), aviso de pérdida de datos y de sesión, y endpoint `reset_database` protegido con CSRF, rol docente en servidor y confirmación booleana estricta. Antes de tocar la base de datos genera un volcado SQL completo con PDO en `app/storage/backups/` (bloqueado por `.htaccess` y por regla del `.htaccess` raíz); si la copia falla, aborta sin modificar la BD. Tras un reinicio correcto rota el token CSRF, recarga los datos y muestra el nombre del archivo de copia. En producción no carga el seed demo por defecto.
 - **API REST JSON** (`app/public/api.php`) con PDO y consultas preparadas, CSRF, control de permisos, validación en servidor, límite de intentos de login y respuestas traducidas al idioma activo.
 - **Backend** (`app/src/`) sin frameworks: configuración por entorno, conexión PDO única, helpers de validación, autenticación con `password_hash`/`password_verify`, sesiones estrictas e i18n (`i18n.php` + diccionarios en `src/lang/`).
 - **Base de datos** (`app/sql/schema.sql`): usuarios, sprints, tickets, standups, commits locales, Pull Requests, mensajes, despliegues, wiki/ADR y retrospectiva.
@@ -93,9 +96,10 @@ El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_US
 ├── Dockerfile / docker-compose.yml
 ├── docker/                       # Apache, php.ini y seed de desarrollo
 ├── app/
-│   ├── src/                      # config, db, helpers, bootstrap, auth, i18n (no accesible por web)
+│   ├── src/                      # config, db, helpers, bootstrap, auth, i18n, reset (no accesible por web)
 │   │   └── lang/                 # Diccionarios ca.php, es.php, en.php
 │   ├── sql/schema.sql            # Esquema MySQL/MariaDB
+│   ├── storage/backups/          # Copias SQL del reinicio (bloqueado por .htaccess, ignorado por Git)
 │   └── public/
 │       ├── inicio.html           # Portada (se sirve a través de index.php)
 │       ├── login.php             # Acceso
@@ -133,6 +137,7 @@ Resumen de lo aplicado (detalle y checklist en [`SEGURIDAD_Y_ACCESIBILIDAD.md`](
 - WCAG 2.2 AA: skip link, landmarks, jerarquía de encabezados, foco visible, errores con `role="alert"`, estados con `aria-live`, `aria-current`, `lang`/`hreflang` en el selector de idioma, objetivos táctiles de al menos 44 px, `prefers-reduced-motion` y reflow sin scroll horizontal a 320 px.
 - La guía paso a paso es un diálogo no modal (`role="dialog"`, `aria-modal="false"`) con región `aria-live="polite"`, foco inicial en el título solo al abrirla a mano, retorno de foco al botón **Guía** al cerrarla y cierre con `Esc`.
 - El modo práctica reutiliza el mismo patrón de diálogo no modal (`aria-modal="false"`), anuncia los aciertos en una región `role="status"` y los errores en `role="alert"`, enfoca el campo o control que hay que corregir y guarda el progreso sin datos sensibles. Las validaciones de práctica son una ayuda didáctica en cliente: la API sigue validando permisos, CSRF y reglas del modo guiado en servidor.
+- El reinicio de base de datos es una acción destructiva solo para docentes: el botón ni siquiera se renderiza para el alumnado, la API responde `403` a roles no docentes, exige `POST`, CSRF y `confirm: true`, crea la copia de seguridad antes de borrar nada y la guarda fuera de `app/public` en `app/storage/backups/` con reglas de denegación web. El diálogo modal usa `role="dialog" aria-modal="true"`, foco inicial en el título, trampa de foco, `Esc` para cancelar, foco devuelto al botón y refuerzo de confirmación con casilla. El token CSRF se rota tras el reinicio correcto.
 
 ## Notas de desarrollo
 

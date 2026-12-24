@@ -37,6 +37,11 @@
             loaded: false,
             userId: null,
             sentKey: null
+        },
+        reset: {
+            open: false,
+            busy: false,
+            trigger: null
         }
     };
 
@@ -2410,11 +2415,214 @@
         });
     }
 
+    /* ---------- Reinicio de la base de datos (docente) ---------- */
+
+    function updateCsrfToken(token) {
+        if (typeof token !== 'string' || token === '') return;
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta) meta.setAttribute('content', token);
+    }
+
+    function setAppInert(inert) {
+        var regions = document.querySelectorAll('.app-header, .app-nav, .app-main, .app-footer, .guide');
+        Array.prototype.forEach.call(regions, function (region) {
+            if (inert) {
+                region.setAttribute('inert', '');
+                region.setAttribute('aria-hidden', 'true');
+            } else {
+                region.removeAttribute('inert');
+                region.removeAttribute('aria-hidden');
+            }
+        });
+    }
+
+    function showResetError(message) {
+        var error = byId('resetError');
+        if (!error) return;
+        error.textContent = message || '';
+        error.hidden = !message;
+    }
+
+    function syncResetControls() {
+        var busy = state.reset.busy;
+        var check = byId('resetConfirmCheck');
+        var confirm = byId('resetConfirmButton');
+        var cancel = byId('resetCancel');
+        var close = byId('resetDialogClose');
+        if (confirm) confirm.disabled = busy || !(check && check.checked);
+        if (check) check.disabled = busy;
+        if (cancel) cancel.disabled = busy;
+        if (close) close.disabled = busy;
+        if (confirm) {
+            if (busy) confirm.setAttribute('aria-busy', 'true');
+            else confirm.removeAttribute('aria-busy');
+        }
+    }
+
+    function openResetDialog() {
+        var dialog = byId('resetDialog');
+        if (!dialog || state.reset.open) return;
+        if (state.training.open) closeTraining(false);
+        if (state.training.offerOpen) closeTrainingOffer(false);
+        if (state.guideOpen) closeGuide(false);
+        var trigger = byId('resetDatabaseButton');
+        if (!trigger) trigger = document.activeElement;
+        state.reset.trigger = (trigger && trigger !== document.body && typeof trigger.focus === 'function') ? trigger : null;
+        state.reset.open = true;
+        state.reset.busy = false;
+        var check = byId('resetConfirmCheck');
+        if (check) check.checked = false;
+        showResetError('');
+        syncResetControls();
+        dialog.hidden = false;
+        setAppInert(true);
+        document.body.classList.add('modal-open');
+        var title = byId('resetDialogTitle');
+        if (title) {
+            try { title.focus({ preventScroll: true }); } catch (error) { title.focus(); }
+        }
+    }
+
+    function closeResetDialog(returnFocus) {
+        if (!state.reset.open || state.reset.busy) return;
+        state.reset.open = false;
+        showResetError('');
+        var check = byId('resetConfirmCheck');
+        if (check) check.checked = false;
+        syncResetControls();
+        var dialog = byId('resetDialog');
+        if (dialog) dialog.hidden = true;
+        setAppInert(false);
+        document.body.classList.remove('modal-open');
+        if (returnFocus) {
+            var target = state.reset.trigger;
+            if (!target || !target.isConnected) target = byId('resetDatabaseButton');
+            if (target && typeof target.focus === 'function') {
+                try { target.focus({ preventScroll: false }); } catch (error) { target.focus(); }
+            }
+        }
+        state.reset.trigger = null;
+    }
+
+    function trapResetFocus(event) {
+        var panel = byId('resetDialogPanel');
+        if (!panel) return;
+        var nodes = panel.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])');
+        var focusable = [];
+        Array.prototype.forEach.call(nodes, function (node) {
+            if (!node.disabled && node.offsetParent !== null) focusable.push(node);
+        });
+        if (!focusable.length) {
+            event.preventDefault();
+            return;
+        }
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        var active = document.activeElement;
+        if (event.shiftKey) {
+            if (active === first || active === byId('resetDialogTitle') || !panel.contains(active)) {
+                event.preventDefault();
+                try { last.focus(); } catch (error) { last.focus(); }
+            }
+        } else if (active === last || !panel.contains(active)) {
+            event.preventDefault();
+            try { first.focus(); } catch (error) { first.focus(); }
+        }
+    }
+
+    async function handleResetSubmit(event) {
+        event.preventDefault();
+        if (state.reset.busy) return;
+        var check = byId('resetConfirmCheck');
+        if (!check || !check.checked) {
+            showResetError(tr('reset.confirm_required'));
+            if (check) check.focus();
+            return;
+        }
+        if (!state.reset.open) return;
+
+        state.reset.busy = true;
+        showResetError('');
+        syncResetControls();
+
+        try {
+            var response = await window.Api.resetDatabase(true);
+            updateCsrfToken(response && response.csrf_token);
+            var backupName = response && response.backup && response.backup.name ? String(response.backup.name) : '';
+            var successMessage = backupName !== ''
+                ? tr('reset.success', { file: backupName })
+                : (response && response.message ? response.message : tr('reset.error'));
+            state.reset.busy = false;
+            closeResetDialog(true);
+            try {
+                await reloadData();
+            } catch (reloadError) {
+                if (reloadError && reloadError.name === 'ApiError' && reloadError.status === 401) {
+                    window.location.assign('login.php');
+                    return;
+                }
+                handleError(reloadError);
+                return;
+            }
+            showStatus(successMessage);
+        } catch (error) {
+            state.reset.busy = false;
+            if (error && error.name === 'ApiError' && error.status === 401) {
+                closeResetDialog(false);
+                handleError(error);
+                return;
+            }
+            syncResetControls();
+            var message = (error && typeof error.message === 'string' && error.message !== '')
+                ? error.message
+                : tr('reset.error');
+            showResetError(message);
+            var errorBox = byId('resetError');
+            if (errorBox) {
+                try { errorBox.focus({ preventScroll: true }); } catch (focusError) { errorBox.focus(); }
+            }
+        }
+    }
+
     /* ---------- Eventos ---------- */
 
     function bindEvents() {
         var logoutButton = byId('logoutButton');
         if (logoutButton) logoutButton.addEventListener('click', handleLogout);
+
+        var resetDatabaseButton = byId('resetDatabaseButton');
+        if (resetDatabaseButton) {
+            resetDatabaseButton.addEventListener('click', function () {
+                openResetDialog();
+            });
+        }
+        var resetDialog = byId('resetDialog');
+        if (resetDialog) {
+            resetDialog.addEventListener('click', function (event) {
+                if (event.target === resetDialog) closeResetDialog(true);
+            });
+        }
+        var resetDialogClose = byId('resetDialogClose');
+        if (resetDialogClose) {
+            resetDialogClose.addEventListener('click', function () {
+                closeResetDialog(true);
+            });
+        }
+        var resetCancel = byId('resetCancel');
+        if (resetCancel) {
+            resetCancel.addEventListener('click', function () {
+                closeResetDialog(true);
+            });
+        }
+        var resetConfirmCheck = byId('resetConfirmCheck');
+        if (resetConfirmCheck) {
+            resetConfirmCheck.addEventListener('change', function () {
+                showResetError('');
+                syncResetControls();
+            });
+        }
+        var resetForm = byId('resetForm');
+        if (resetForm) resetForm.addEventListener('submit', handleResetSubmit);
 
         var guideButton = byId('guideButton');
         if (guideButton) {
@@ -2503,6 +2711,17 @@
         }
 
         document.addEventListener('keydown', function (event) {
+            if (state.reset.open) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    if (!state.reset.busy) closeResetDialog(true);
+                    return;
+                }
+                if (event.key === 'Tab') {
+                    trapResetFocus(event);
+                    return;
+                }
+            }
             if (event.key !== 'Escape') return;
             if (state.training.open) {
                 var trainingCard = byId('trainingCard');

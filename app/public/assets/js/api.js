@@ -102,6 +102,9 @@
         setAssistant: function (enabled) {
             return request('set_assistant', { method: 'POST', data: { enabled: Boolean(enabled) } });
         },
+        resetDatabase: function (confirmed) {
+            return request('reset_database', { method: 'POST', data: { confirm: confirmed === true } });
+        },
         createTicket: function (payload) {
             return request('create_ticket', { method: 'POST', data: payload });
         },
