@@ -36,11 +36,11 @@ El profesorado también dispone del botón **Reiniciar la base de datos** en la 
 
 ### Hosting compartido (cdmon u otro Apache + PHP)
 
-1. Sube el proyecto a `public_html/simuladordiaadiatrabajodeveloper/`.
-2. Selecciona PHP **8.5 o 8.6** para ese dominio/subdirectorio.
+1. Sube el proyecto a la carpeta pública del dominio dentro de `simuladordiaadiatrabajodeveloper/`: en cdmon suele ser `web/simuladordiaadiatrabajodeveloper/` y en otros hostings `public_html/simuladordiaadiatrabajodeveloper/`. Debe incluir `index.php`, `.htaccess` y `app/` completa (con sus `.htaccess` ocultos); no subas `.git`, `node_modules`, `docker`, `tests`, `tools` ni documentación.
+2. Selecciona PHP **8.5 o 8.6** para ese dominio/subdirectorio con la extensión `pdo_mysql` activa.
 3. Crea la base de datos y el usuario MySQL/MariaDB en el panel.
 4. Importa `app/sql/schema.sql` desde phpMyAdmin. No importes `docker/mysql/seed.sql` en producción salvo que quieras una demo controlada.
-5. Configura las credenciales con variables de entorno o creando `app/src/config.local.php` (no versionado):
+5. Configura las credenciales con variables de entorno o creando `app/src/config.local.php` en el servidor (no versionado):
 
 ```php
 <?php
@@ -56,7 +56,8 @@ return [
 ];
 ```
 
-6. Entra en `https://tu-dominio/simuladordiaadiatrabajodeveloper/`.
+6. Crea la primera cuenta docente y un sprint activo en phpMyAdmin (ver el ejemplo SQL en [`DESPLIEGUE.md`](DESPLIEGUE.md); el hash se genera con `password_hash`).
+7. Activa HTTPS en el panel, entra en `https://tu-dominio/simuladordiaadiatrabajodeveloper/` y comprueba el acceso y los `403` de la lista de [`DESPLIEGUE.md`](DESPLIEGUE.md).
 
 Los pasos detallados, la lista de comprobación de producción y las reglas equivalentes para Nginx están en [`DESPLIEGUE.md`](DESPLIEGUE.md).
 

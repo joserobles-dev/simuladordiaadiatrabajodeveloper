@@ -98,7 +98,7 @@ La copia contiene el volcado completo de las tablas existentes en ese momento (c
 
 Objetivo: `https://puntomalgratdemar.com/simuladordiaadiatrabajodeveloper/`
 
-1. Sube el contenido del proyecto a `public_html/simuladordiaadiatrabajodeveloper/` (debe existir `.../simuladordiaadiatrabajodeveloper/index.php`).
+1. Sube el contenido del proyecto a la carpeta pública del dominio, **dentro de una carpeta `simuladordiaadiatrabajodeveloper/`**. En cdmon la carpeta pública suele llamarse `web/`, así que la ruta queda `web/simuladordiaadiatrabajodeveloper/` (en otros hostings es `public_html/`). Debe existir `.../simuladordiaadiatrabajodeveloper/index.php`. Sube `index.php`, `.htaccess` y la carpeta `app/` completa, incluidos los `.htaccess` ocultos de `app/storage/` y `app/storage/backups/`. No hace falta subir `.git`, `node_modules`, `docker`, `tests`, `tools`, `.github`, `package*.json`, documentación ni el `app/storage/session_epoch` de desarrollo. Si usas un ZIP, bórralo de `web/` después de extraerlo.
 2. Selecciona **PHP 8.5 o 8.6** para ese dominio/subdirectorio.
 3. Crea una base de datos y un usuario MySQL/MariaDB desde el panel.
 4. Importa `app/sql/schema.sql` con phpMyAdmin sobre esa base de datos. No importes `docker/mysql/seed.sql` en producción.
@@ -184,7 +184,17 @@ Antes de usar el botón en hosting compartido:
 - Conserva copias externas según la política del centro; la copia previa del botón no sustituye a las copias de seguridad del hosting.
 
 6. Comprueba que el hosting tenga `AllowOverride All` (o al menos `FileInfo Options=Indexes,MultiViews` para `.htaccess`). Si no lo permite, aplica las reglas equivalentes en Nginx/LiteSpeed (ver abajo).
-7. Crea las cuentas reales del aula. Los scripts web `install.php` e `init_users.php` están desactivados y bloqueados; no sirven para dar de alta usuarios.
+7. Crea las cuentas reales del aula y un sprint activo. Los scripts web `install.php` e `init_users.php` están desactivados y bloqueados; no sirven para dar de alta usuarios. Desde el proyecto local, genera el hash de la contraseña con `docker compose exec web php -r "echo password_hash('TU_CONTRASEÑA', PASSWORD_DEFAULT), PHP_EOL;"` (o con PHP local) y ejecuta en phpMyAdmin:
+
+   ```sql
+   INSERT INTO users (name, email, password_hash, sprint_role, learning_mode, daily_step)
+   VALUES ('Docente', 'tu-correo@dominio.com', '$2y$10$...', 'teacher', 'free', 'daily');
+
+   INSERT INTO sprints (name, goal, starts_on, ends_on, status)
+   VALUES ('Sprint 01', 'Objetivo del aula', DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), 'active');
+   ```
+
+   Copia el hash completo que empieza por `$2y$`. Para el alumnado repite el `INSERT INTO users` con `sprint_role` `product_owner`, `tech_lead`, `frontend`, `backend` o `qa` y `learning_mode` `guided` o `free`. No hay auto-registro ni recuperación de contraseña por correo.
 8. Entra en `https://puntomalgratdemar.com/simuladordiaadiatrabajodeveloper/` y verifica el login.
 
 ### Actualizar una instalación existente
