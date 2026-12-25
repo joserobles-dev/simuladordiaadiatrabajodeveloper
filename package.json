@@ -1,0 +1,20 @@
+{
+  "name": "simulador-equipo-fullstack",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simulador de Equipo Fullstack: simulador de aula Agile/Scrum portable en PHP y Docker",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "i18n:build": "php tools/gen-i18n.php",
+    "test": "npm run check && npm run test:e2e",
+    "test:e2e": "node tests/e2e/run-all.mjs",
+    "test:a11y": "node tests/e2e/browser-a11y.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1"
+  }
+}

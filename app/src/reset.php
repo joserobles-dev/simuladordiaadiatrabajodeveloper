@@ -107,6 +107,24 @@ function split_sql_script(string $sql): array
 }
 
 /** Escribe todo el contenido o lanza excepción. */
+/**
+ * Nombres (en minusculas) de las tablas declaradas en el esquema de la app.
+ * Solo esas tablas se borran en un reinicio: las tablas ajenas se conservan.
+ *
+ * @param list<string> $statements
+ * @return array<string, string> mapa nombre en minusculas => nombre original
+ */
+function schema_table_names(array $statements): array
+{
+    $tables = [];
+    foreach ($statements as $statement) {
+        if (preg_match('/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([A-Za-z0-9_]+)`?/i', $statement, $m) === 1) {
+            $tables[strtolower($m[1])] = $m[1];
+        }
+    }
+    return $tables;
+}
+
 function write_backup_chunk($handle, string $data): void
 {
     $length = strlen($data);
@@ -275,15 +293,20 @@ function create_database_backup(PDO $pdo, string $backupDir): array
  * el esquema y el seed configurados.
  *
  * @param array<string, mixed> $config
- * @return array{backup: array{name: string, size: int, tables: int, rows: int}, tables: int, seeded: bool}
+ * @return array{backup: array{name: string, size: int, tables: int, rows: int}, tables: int, seeded: bool, preserved_users: bool}
  */
 function reset_database_with_backup(PDO $pdo, array $config): array
 {
+    if (($config['enabled'] ?? false) !== true) {
+        throw new AppException(t('api.reset_disabled'), 403);
+    }
+
     $backupDir = isset($config['backup_dir']) && is_string($config['backup_dir']) && $config['backup_dir'] !== ''
         ? $config['backup_dir']
         : dirname(__DIR__) . '/storage/backups';
     $schemaFile = isset($config['schema_file']) && is_string($config['schema_file']) ? $config['schema_file'] : '';
     $seedFile = $config['seed_file'] ?? null;
+    $preserveUsers = ($config['preserve_users'] ?? false) === true;
 
     if ($schemaFile === '' || !is_readable($schemaFile)) {
         throw new AppException(t('api.reset_scripts_missing'), 500);
@@ -293,8 +316,18 @@ function reset_database_with_backup(PDO $pdo, array $config): array
         throw new AppException(t('api.reset_scripts_missing'), 500);
     }
 
+    $hasSeed = $seedFile !== null && $seedFile !== false && $seedFile !== '';
+    if ($hasSeed && $preserveUsers) {
+        throw new AppException(t('api.reset_config_invalid'), 500);
+    }
+    if (!$hasSeed && !$preserveUsers) {
+        // En produccion no basta con vaciar la BD: hay que recargar un seed
+        // con cuentas validas o conservar explicitamente la tabla users.
+        throw new AppException(t('api.reset_config_invalid'), 500);
+    }
+
     $seedSql = null;
-    if ($seedFile !== null && $seedFile !== false && $seedFile !== '') {
+    if ($hasSeed) {
         if (!is_string($seedFile) || !is_readable($seedFile)) {
             throw new AppException(t('api.reset_scripts_missing'), 500);
         }
@@ -305,10 +338,31 @@ function reset_database_with_backup(PDO $pdo, array $config): array
     }
 
     $schemaStatements = split_sql_script($schemaSql);
-    if ($schemaStatements === []) {
+    $schemaTables = schema_table_names($schemaStatements);
+    if ($schemaStatements === [] || $schemaTables === []) {
         throw new AppException(t('api.reset_scripts_missing'), 500);
     }
     $seedStatements = $seedSql !== null ? split_sql_script($seedSql) : [];
+
+    $allowedViews = [];
+    if (isset($config['allowed_views']) && is_array($config['allowed_views'])) {
+        foreach ($config['allowed_views'] as $viewName) {
+            if (is_string($viewName) && preg_match('/^[A-Za-z0-9_]+$/', $viewName) === 1) {
+                $allowedViews[] = $viewName;
+            }
+        }
+    }
+
+    if ($preserveUsers) {
+        $hasUsersTable = $pdo->query("SHOW TABLES LIKE 'users'")->fetchColumn() !== false;
+        if (!$hasUsersTable) {
+            throw new AppException(t('api.reset_preserve_users_missing'), 409);
+        }
+        $teacherCount = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE sprint_role = 'teacher'")->fetchColumn();
+        if ($teacherCount < 1) {
+            throw new AppException(t('api.reset_preserve_users_missing'), 409);
+        }
+    }
 
     // La copia se crea antes de cualquier cambio destructivo.
     $backup = create_database_backup($pdo, $backupDir);
@@ -323,10 +377,23 @@ function reset_database_with_backup(PDO $pdo, array $config): array
                 continue;
             }
             if ($type === 'VIEW') {
-                $pdo->exec('DROP VIEW IF EXISTS ' . quote_sql_identifier($name));
-            } else {
-                $pdo->exec('DROP TABLE IF EXISTS ' . quote_sql_identifier($name));
+                if (in_array($name, $allowedViews, true)) {
+                    $pdo->exec('DROP VIEW IF EXISTS ' . quote_sql_identifier($name));
+                }
+                continue;
             }
+            if ($type !== 'BASE TABLE') {
+                continue;
+            }
+            if (!isset($schemaTables[strtolower($name)])) {
+                // Tabla ajena al simulador: no se toca.
+                continue;
+            }
+            if ($preserveUsers && in_array(strtolower($name), ['users', 'sprints'], true)) {
+                // Se conservan las cuentas y el/los sprint(s) para que la app siga operativa.
+                continue;
+            }
+            $pdo->exec('DROP TABLE IF EXISTS ' . quote_sql_identifier($name));
         }
 
         foreach ($schemaStatements as $statement) {
@@ -348,6 +415,7 @@ function reset_database_with_backup(PDO $pdo, array $config): array
     return [
         'backup' => $backup,
         'tables' => count($schemaStatements),
-        'seeded' => $seedStatements !== [],
+        'seeded' => !$preserveUsers && $seedStatements !== [],
+        'preserved_users' => $preserveUsers,
     ];
 }

@@ -41,6 +41,7 @@ function establish_user_session(array $user): void
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int) $user['id'];
     $_SESSION['last_activity'] = time();
+    $_SESSION['session_epoch'] = current_session_epoch();
     clear_login_failures();
     rotate_csrf_token();
 }

@@ -17,6 +17,8 @@ if ($user === null) {
 
 $csrf = csrf_token();
 $isTeacher = ($user['sprint_role'] === 'teacher');
+$resetConfig = app_config()['reset'] ?? [];
+$resetEnabled = $isTeacher && is_array($resetConfig) && ($resetConfig['enabled'] ?? false) === true;
 $roleKey = 'role.' . $user['sprint_role'];
 $roleLabel = t($roleKey);
 if ($roleLabel === $roleKey) {
@@ -42,7 +44,7 @@ if ($roleLabel === $roleKey) {
 
     <header class="app-header">
         <div class="app-header-inner">
-            <a class="brand" href="../../" aria-label="<?php echo te('dash.brand_aria', ['app' => t('app.name')]); ?>">
+            <a class="brand" href="../../" aria-label="SF · <?php echo te('dash.brand_aria', ['app' => t('app.name')]); ?>">
                 <span class="brand-mark" aria-hidden="true">SF</span>
                 <span class="brand-name"><?php echo te('app.name'); ?></span>
             </a>
@@ -55,7 +57,7 @@ if ($roleLabel === $roleKey) {
                 <button type="button" class="btn btn-small btn-guide" id="guideButton" aria-haspopup="dialog" aria-controls="guideCard" title="<?php echo te('guide.button_aria'); ?>"><?php echo te('guide.button'); ?></button>
                 <button type="button" class="btn btn-small btn-reactivate" id="guideReactivate" hidden aria-label="<?php echo te('guide.reactivate_aria'); ?>" title="<?php echo te('guide.reactivate_aria'); ?>"><?php echo te('guide.reactivate_short'); ?></button>
                 <button type="button" class="btn btn-small btn-accent" id="trainingButton" aria-haspopup="dialog" aria-controls="trainingCard" aria-label="<?php echo te('training.button_aria'); ?>" title="<?php echo te('training.button_aria'); ?>"><?php echo te('training.button'); ?></button>
-                <?php if ($isTeacher): ?>
+                <?php if ($resetEnabled): ?>
                 <button type="button" class="btn btn-small btn-danger-outline" id="resetDatabaseButton" aria-haspopup="dialog" aria-controls="resetDialog" title="<?php echo te('reset.button_title'); ?>"><?php echo te('reset.button'); ?></button>
                 <?php endif; ?>
                 <button type="button" class="btn btn-small btn-ghost" id="logoutButton"><?php echo te('dash.logout'); ?></button>
@@ -426,7 +428,7 @@ if ($roleLabel === $roleKey) {
         <button type="button" class="guide-close" id="trainingClose" aria-label="<?php echo te('training.close'); ?>"><span aria-hidden="true">×</span></button>
     </aside>
 
-    <?php if ($isTeacher): ?>
+    <?php if ($resetEnabled): ?>
     <div class="modal-backdrop" id="resetDialog" hidden>
         <section class="modal-panel" id="resetDialogPanel" role="dialog" aria-modal="true" aria-labelledby="resetDialogTitle" aria-describedby="resetDialogBody">
             <button type="button" class="modal-close" id="resetDialogClose" aria-label="<?php echo te('reset.close_aria'); ?>"><span aria-hidden="true">×</span></button>

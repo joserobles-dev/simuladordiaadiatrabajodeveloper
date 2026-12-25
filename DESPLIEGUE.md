@@ -66,13 +66,33 @@ El contenedor monta el proyecto en `/var/www/html/simuladordiaadiatrabajodevelop
 
 ### Reinicio de base de datos desde el panel docente
 
-Con la aplicación levantada, el docente también puede reiniciar la BD con el botón **Reiniciar la base de datos** de la cabecera. Antes de borrar nada crea un volcado SQL en `app/storage/backups/` dentro del proyecto montado; el archivo también queda disponible en el host en `app/storage/backups/db-backup-AAAA-MM-DD-HHMMSS-xxxxxxxx.sql`. En Docker el usuario de Apache puede escribir esa carpeta sin ajustes. Comprueba el resultado con:
+Con la aplicación levantada, el docente también puede reiniciar la BD con el botón **Reiniciar la base de datos** de la cabecera. Antes de borrar nada crea un volcado SQL en `app/storage/backups/` dentro del proyecto montado; el archivo también queda disponible en el host en `app/storage/backups/db-backup-AAAA-MM-DD-HHMMSS-xxxxxxxx.sql`. En Docker el usuario de Apache puede escribir esa carpeta sin ajustes (el `command` de `docker-compose.yml` crea la carpeta y ajusta permisos al arrancar). Comprueba el resultado con:
 
 ```powershell
 docker compose exec web sh -c 'ls -la app/storage/backups'
 ```
 
-La carpeta está bloqueada por web (`.htaccess` propio y regla `^app/(?:src|sql|storage)` del `.htaccess` raíz) y los `.sql` están ignorados por Git. El reinicio local (`MODE` distinto de `production`) recarga `app/sql/schema.sql` y `docker/mysql/seed.sql`; con `MODE=production` solo aplica el esquema salvo que definas `reset.seed_file` en `config.local.php`.
+La carpeta está bloqueada por web (`.htaccess` propio y regla `^app/(?:src|sql|storage)` del `.htaccess` raíz) y los `.sql` están ignorados por Git. El comportamiento cambia según el entorno:
+
+- **Desarrollo** (`MODE` distinto de `production`, valor por defecto en Docker): el botón se muestra y el reinicio recarga `app/sql/schema.sql` y `docker/mysql/seed.sql`.
+- **Producción** (`MODE=production` o `'environment' => 'production'` en `app/src/config.local.php`): el reinicio está **desactivado por defecto** (`reset.enabled=false`, `reset.seed_file=false`). El botón no se renderiza y la API responde `403` aunque se llame directamente. Para habilitarlo hay que configurarlo explícitamente (ver sección 2).
+
+En ambos casos, antes de tocar la base de datos se valida la configuración: hace falta un `seed_file` legible o `preserve_users => true`; si faltan ambos o se combinan mal, el reinicio responde `500` sin modificar nada ni crear copia. Solo se eliminan tablas declaradas en `app/sql/schema.sql` (las tablas ajenas a la app quedan intactas; las vistas solo se borran si están en `allowed_views`). Con `preserve_users => true` se conservan `users` y `sprints` y no se ejecuta seed, de modo que las cuentas existentes siguen operativas. Tras un reinicio correcto se rota el token CSRF, se invalida el resto de sesiones abiertas (fichero de época `app/storage/session_epoch`, escribible por PHP), la sesión del docente que reinicia continúa y la operación queda auditada en el log con actor, copia, tablas, seed, usuarios conservados y sesiones invalidadas.
+
+Para restaurar una copia (por ejemplo tras un reinicio equivocado), impórtala con phpMyAdmin o el cliente `mariadb`/`mysql`. En Docker:
+
+```bash
+docker compose exec -T db sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' < app/storage/backups/db-backup-AAAA-MM-DD-HHMMSS-xxxxxxxx.sql
+```
+
+En PowerShell:
+
+```powershell
+Get-Content -Raw app/storage/backups/db-backup-AAAA-MM-DD-HHMMSS-xxxxxxxx.sql |
+  docker compose exec -T db sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
+```
+
+La copia contiene el volcado completo de las tablas existentes en ese momento (con `DROP TABLE IF EXISTS` e `INSERT`), así que sustituye el estado actual de esas tablas. Si restauras una copia, comprueba después el acceso y, si el reinicio invalidó sesiones, vuelve a iniciar sesión.
 
 ## 2. Publicar en hosting compartido (cdmon u otro Apache)
 
@@ -102,31 +122,66 @@ return [
 
 También se pueden usar variables de entorno (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `MODE`, `APP_TIMEZONE`) si el hosting las permite.
 
-Configuración opcional del reinicio de base de datos (si no se indica, se usan los valores por defecto seguros):
+Configuración del reinicio de base de datos. En producción (`'environment' => 'production'` o `MODE=production`) está **desactivado por defecto**: `reset.enabled => false`, `reset.seed_file => false`, `reset.preserve_users => false` y `reset.allowed_views => []`. El botón no se muestra y la API devuelve `403`. Si quieres habilitarlo, elige **una** de estas dos modalidades en `app/src/config.local.php`:
+
+**A. Conservar usuarios y sprints** (recomendado para un aula real: borra el resto de datos de la app y mantiene las cuentas y el sprint activo, sin cargar ningún seed):
 
 ```php
 <?php
+declare(strict_types=1);
+
 return [
     'environment' => 'production',
     'db' => [/* ... */],
     'reset' => [
-        // Carpeta de copias. Debe existir y ser escribible por PHP; debe quedar fuera de la web.
+        'enabled' => true,
+        // Carpeta de copias. Debe existir y ser escribible por PHP; fuera de la web.
         'backup_dir' => dirname(__DIR__) . '/storage/backups',
-        // Esquema que se recarga tras el borrado.
+        // Esquema que se aplica tras el borrado.
         'schema_file' => dirname(__DIR__) . '/sql/schema.sql',
-        // false = dejar la base de datos solo con el esquema (recomendado en producción).
-        // O un archivo .sql propio con los datos iniciales del aula.
         'seed_file' => false,
+        'preserve_users' => true,
+        // Opcional: vistas propias que sí se pueden eliminar. Por defecto no se toca ninguna.
+        'allowed_views' => [],
     ],
 ];
 ```
 
+**B. Recargar un seed propio** (por ejemplo, datos iniciales del taller; nunca `docker/mysql/seed.sql` en producción). El archivo debe ser legible por PHP y quedar fuera de `app/public`:
+
+```php
+<?php
+declare(strict_types=1);
+
+return [
+    'environment' => 'production',
+    'db' => [/* ... */],
+    'reset' => [
+        'enabled' => true,
+        'backup_dir' => dirname(__DIR__) . '/storage/backups',
+        'schema_file' => dirname(__DIR__) . '/sql/schema.sql',
+        'seed_file' => dirname(__DIR__) . '/storage/seed_aula.sql',
+        'preserve_users' => false,
+    ],
+];
+```
+
+Reglas de seguridad del reinicio:
+
+- `seed_file` y `preserve_users => true` son excluyentes; si no hay ninguno de los dos, o se combinan, el reinicio responde `500` sin tocar la BD ni crear copia.
+- Solo se borran tablas declaradas en `app/sql/schema.sql`. Las tablas ajenas a la aplicación que compartan la misma base de datos quedan intactas; las vistas solo se eliminan si aparecen en `allowed_views`.
+- Con `preserve_users => true` se conservan `users` y `sprints` (y no se ejecuta seed); es necesario que la tabla `users` exista y tenga al menos un docente o el reinicio responde `409` sin cambios.
+- Antes de borrar se crea y valida la copia SQL completa; si falla, no se modifica la BD.
+- Al terminar se rota el token CSRF y la época de sesiones (`security.session_epoch_file`, por defecto `app/storage/session_epoch`): se invalidan las sesiones del resto de usuarios, mientras que el docente que ejecutó el reinicio conserva la suya. El resultado (`sessions_revoked`) y el intento fallido quedan en el log con el actor.
+- Para que la rotación de sesiones funcione, `app/storage/` debe ser escribible por PHP (además de `app/storage/backups/`). Si no se puede escribir `session_epoch`, el reinicio se completa pero se registra el aviso y las sesiones antiguas no se invalidan de inmediato.
+- Las copias `db-backup-*.sql` pueden restaurarse con phpMyAdmin o el cliente `mariadb`/`mysql` (ver sección 1). Contienen datos personales y hashes de contraseñas.
+
 Antes de usar el botón en hosting compartido:
 
-- Crea `app/storage/backups/` con permisos de escritura para el usuario de PHP (por ejemplo, `755` o `775` según el hosting, o el propietario de la cuenta). Si no es escribible, el reinicio responde con un error y **no modifica la base de datos**.
-- Comprueba que `app/storage/backups/` y cualquier `.sql` no se puedan descargar por HTTP (`403`), incluso si el hosting ignora `.htaccess` anidados.
-- Ten en cuenta que el reinicio borra todas las tablas y vistas de la base de datos configurada. Úsalo solo personal autorizado y conserva copias externas según la política del centro; las copias locales contienen datos personales y hashes de contraseñas.
-- Si tras el reinicio tu cuenta de docente no existe en el estado inicial, la aplicación cerrará la sesión; vuelve a entrar con una cuenta presente en el esquema/seed restaurado.
+- Crea `app/storage/backups/` con permisos de escritura para el usuario de PHP (por ejemplo, `755` o `775` según el hosting, o el propietario de la cuenta) y asegúrate de que `app/storage/` permite crear/renombrar `session_epoch`. Si `backups/` no es escribible, el reinicio responde con un error y **no modifica la base de datos**.
+- Comprueba que `app/storage/backups/`, `app/storage/session_epoch` y cualquier `.sql` no se puedan descargar por HTTP (`403`), incluso si el hosting ignora `.htaccess` anidados. La regla raíz `^app/(?:src|sql|storage)` ya bloquea todo `app/storage`.
+- Si tras el reinicio tu cuenta de docente no existe en el estado inicial (modalidad B con otro seed), la aplicación cerrará tu sesión; vuelve a entrar con una cuenta presente en el esquema/seed restaurado.
+- Conserva copias externas según la política del centro; la copia previa del botón no sustituye a las copias de seguridad del hosting.
 
 6. Comprueba que el hosting tenga `AllowOverride All` (o al menos `FileInfo Options=Indexes,MultiViews` para `.htaccess`). Si no lo permite, aplica las reglas equivalentes en Nginx/LiteSpeed (ver abajo).
 7. Crea las cuentas reales del aula. Los scripts web `install.php` e `init_users.php` están desactivados y bloqueados; no sirven para dar de alta usuarios.
@@ -152,8 +207,8 @@ Si actualizas desde una versión anterior al botón de reinicio, asegúrate de q
 - `login.php`, el panel, la API y el JavaScript usan rutas relativas (`api.php`, `index.php`, `login.php`, `assets/...`).
 - Las cookies de sesión usan como `path` el directorio público de la app (`.../app/public/`), no la raíz del dominio.
 - `.htaccess` fija `DirectoryIndex index.php index.html`, desactiva el listado de directorios y bloquea:
-  - `.git`, `.env*`, `Dockerfile`, `docker-compose.yml`, `.dockerignore`, logs, SQL, scripts, backups, Markdown (incluidos `README`, `DESPLIEGUE`, `MANUAL_DE_USO`, `SEGURIDAD`), `LICENSE` y archivos de configuración.
-  - Directorios internos: `app/src` (incluidos `app/src/lang`), `app/sql`, `app/storage` (copias de seguridad), `docker`, `tests`, `node_modules`.
+  - `.git`, `.env*`, `Dockerfile`, `docker-compose.yml`, `.dockerignore`, logs, SQL, scripts, backups, Markdown (incluidos `README`, `DESPLIEGUE`, `MANUAL_DE_USO`, `SEGURIDAD`), `LICENSE`, `package.json`/`package-lock.json` y archivos de configuración.
+  - Directorios internos: `app/src` (incluidos `app/src/lang`), `app/sql`, `app/storage` (copias de seguridad y época de sesiones), `docker`, `tests`, `tools`, `node_modules`.
   - Scripts y portada servida directamente: `app/public/install.php`, `app/public/init_users.php`, `app/public/inicio.html`.
 - Añade HSTS bajo HTTPS y cabeceras para recursos estáticos. Las cabeceras CSP, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control`, etc. las envía PHP en cada página/API.
 
@@ -169,12 +224,16 @@ location ^~ /simuladordiaadiatrabajodeveloper/app/sql/  { deny all; }
 location ^~ /simuladordiaadiatrabajodeveloper/app/storage/ { deny all; }
 location ^~ /simuladordiaadiatrabajodeveloper/docker/   { deny all; }
 location ^~ /simuladordiaadiatrabajodeveloper/tests/    { deny all; }
+location ^~ /simuladordiaadiatrabajodeveloper/tools/    { deny all; }
+location ~* ^/simuladordiaadiatrabajodeveloper/(package(-lock)?\.json|README|DESPLIEGUE|MANUAL|SEGURIDAD|LICENSE) {
+    return 403;
+}
 
 location ~* ^/simuladordiaadiatrabajodeveloper/(app/public/(install|init_users)\.php|app/public/inicio\.html)$ {
     return 403;
 }
 
-location ~* ^/simuladordiaadiatrabajodeveloper/.*\.(env|sql|sh|ini|log|md|ya?ml|bak|old|dist|example)$ {
+location ~* ^/simuladordiaadiatrabajodeveloper/.*\.(env|sql|sh|ini|log|md|txt|ya?ml|json|lock|bak|old|dist|example)$ {
     return 403;
 }
 
@@ -196,10 +255,13 @@ location ~ \.php$ {
 - [ ] `display_errors` desactivado y `log_errors` activado (incluido en `docker/php/custom.ini`).
 - [ ] `docker/mysql/seed.sql` **no** importado; cuentas demo eliminadas o con contraseñas nuevas.
 - [ ] `app/sql/schema.sql` importado y las tablas existen.
-- [ ] `app/storage/backups/` existe, es escribible por PHP y no se puede descargar por web (`403`); política de copias y retención decidida. En `config.local.php`, `reset.seed_file` es `false` o un seed propio, nunca el de demo.
-- [ ] `install.php` e `init_users.php` bloqueados (`.htaccess` o regla del servidor).
-- [ ] Comprobar respuestas: `/app/src/config.php` → 403, `/app/storage/backups/` → 403, `/docker-compose.yml` → 403, `/MANUAL_DE_USO.md` → 403, `/app/public/inicio.html` → 403, `/` → 200.
-- [ ] Comprobar el botón de reinicio solo con un usuario docente de pruebas: sin casilla no envía, `Cancelar`/`Esc` no cambia nada, con confirmación crea un `.sql` en `app/storage/backups/` y deja la BD en el estado inicial; un usuario alumno no ve el botón y la API le responde 403.
+- [ ] `app/storage/backups/` existe, es escribible por PHP y no se puede descargar por web (`403`); política de copias y retención decidida. `app/storage/` permite escribir `session_epoch` para invalidar sesiones tras un reinicio.
+- [ ] `reset.enabled` es `false` (por defecto en producción) o, si se ha habilitado a propósito, existe un `seed_file` propio o `preserve_users => true` (nunca ambos y nunca el seed demo).
+- [ ] `install.php`, `init_users.php`, `tools/` y `tests/` bloqueados (`.htaccess` o regla del servidor).
+- [ ] Comprobar respuestas: `/app/src/config.php` → 403, `/app/storage/backups/` → 403, `/app/storage/session_epoch` → 403, `/docker-compose.yml` → 403, `/package.json` → 403, `/tools/check.mjs` → 403, `/tests/e2e/e2e.mjs` → 403, `/MANUAL_DE_USO.md` → 403, `/app/public/inicio.html` → 403, `/` → 200.
+- [ ] Comprobar el botón de reinicio solo con un usuario docente de pruebas: sin casilla no envía, `Cancelar`/`Esc` no cambia nada, sin confirmación en API responde `422`, un usuario alumno no ve el botón y la API le responde `403`. Si el reinicio está desactivado, el botón no aparece y la API responde `403`. Si está habilitado, con confirmación crea un `.sql` en `app/storage/backups/`, deja la BD en el estado configurado (seed o `preserve_users`), rota el token CSRF, invalida la sesión de otro usuario y conserva la del docente; comprueba también que las tablas ajenas a la app no se han tocado y que la copia se puede restaurar.
+- [ ] Revisar el log de PHP tras una prueba de reinicio: debe figurar la auditoría con actor, copia, tablas y sesiones invalidadas.
+- [ ] Si se despliega con CI, ejecutar `npm test` o el workflow `.github/workflows/ci.yml` (PHP 8.5, Node 22, Docker y Chrome) antes de publicar.
 - [ ] Comprobar login, CSRF (un POST sin token debe devolver 403), logout y caducidad de sesión.
 - [ ] Comprobar el multidioma: portada, acceso y panel en catalán por defecto, y cambio a castellano e inglés con `?lang=ca|es|en` y mediante el selector, verificando que se mantiene al navegar y que `html lang` cambia correctamente.
 - [ ] Revisar `SEGURIDAD_Y_ACCESIBILIDAD.md` para el resto de controles.
@@ -212,4 +274,6 @@ location ~ \.php$ {
 - **Cookies no se guardan**: entra por la URL exacta del subdirectorio y no mezcles `http://` y `https://`; el path de la cookie es `.../app/public/`.
 - **PHP de XAMPP (8.2) sirve para lint/pruebas básicas**, pero la versión de referencia es 8.5/8.6 en Docker. El código no usa funciones exclusivas de 8.5, aunque se valida en esa versión.
 - **El botón de reinicio falla con «No se pudo crear la copia de seguridad»**: revisa que `app/storage/backups/` exista y que el usuario de PHP pueda escribir en ella; la base de datos no se ha modificado. En hosting compartido, ajusta propietario/permisos desde el panel o crea la carpeta con el usuario de la cuenta.
-- **Error 403 en todos los `.sql` o en `app/storage`**: es el comportamiento esperado; si necesitas administrar las copias, descárgalas por FTP/SSH o desde el gestor de archivos del hosting, nunca por HTTP.
+- **El botón de reinicio no aparece en producción**: es lo esperado. El reinicio está desactivado por defecto con `environment=production`; actívalo con `enabled => true` y un `seed_file` propio o `preserve_users => true` como se indica en la sección 2. Si aparece un error `500` de configuración inválida, faltan ambos o se han puesto los dos a la vez.
+- **Tras un reinicio siguen abiertas sesiones antiguas**: comprueba que `app/storage/` sea escribible por PHP para poder rotar `app/storage/session_epoch`; el log registra el aviso si falla la rotación.
+- **Error 403 en todos los `.sql` o en `app/storage`**: es el comportamiento esperado; si necesitas administrar las copias, descárgalas por FTP/SSH o desde el gestor de archivos del hosting, nunca por HTTP. Para restaurar una copia, impórtala con phpMyAdmin o el cliente `mariadb`/`mysql`.

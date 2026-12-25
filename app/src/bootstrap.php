@@ -99,6 +99,58 @@ function end_app_session(): void
 }
 
 /**
+ * Ruta del archivo que guarda la epoca de sesiones. Se rota tras un reinicio
+ * de base de datos para invalidar las sesiones abiertas del resto de usuarios.
+ */
+function session_epoch_file(): string
+{
+    $config = app_config();
+    $file = $config['security']['session_epoch_file'] ?? '';
+    if (is_string($file) && $file !== '') {
+        return $file;
+    }
+    return dirname(__DIR__) . '/storage/session_epoch';
+}
+
+/** Epoca de sesiones vigente ('0' si todavia no se ha creado el archivo). */
+function current_session_epoch(): string
+{
+    $file = session_epoch_file();
+    $value = @file_get_contents($file);
+    if (is_string($value)) {
+        $value = trim($value);
+        if ($value !== '' && preg_match('/^[0-9a-f]{32}$/', $value) === 1) {
+            return $value;
+        }
+    }
+    return '0';
+}
+
+/** Genera y guarda una nueva epoca de sesiones de forma atomica. */
+function rotate_session_epoch(): string
+{
+    $file = session_epoch_file();
+    $dir = dirname($file);
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+        throw new RuntimeException('No se pudo crear el directorio de la epoca de sesiones.');
+    }
+
+    $epoch = bin2hex(random_bytes(16));
+    $tmp = $file . '.tmp-' . bin2hex(random_bytes(4));
+    if (@file_put_contents($tmp, $epoch . "\n", LOCK_EX) === false) {
+        @unlink($tmp);
+        throw new RuntimeException('No se pudo escribir la epoca de sesiones.');
+    }
+    @chmod($tmp, 0600);
+    if (!@rename($tmp, $file)) {
+        @unlink($tmp);
+        throw new RuntimeException('No se pudo mover la epoca de sesiones.');
+    }
+    @chmod($file, 0600);
+    return $epoch;
+}
+
+/**
  * Cabeceras de seguridad según el contexto.
  * - api: respuestas JSON sin recursos.
  * - auth/page: solo recursos propios (sin estilos/scripts inline ni CDNs).
@@ -226,6 +278,17 @@ function current_user(): ?array
         end_app_session();
         return null;
     }
+
+    // Sesiones emitidas antes de un reinicio de base de datos dejan de valer.
+    $currentEpoch = current_session_epoch();
+    $sessionEpoch = isset($_SESSION['session_epoch']) && is_string($_SESSION['session_epoch'])
+        ? $_SESSION['session_epoch']
+        : '0';
+    if (!hash_equals($currentEpoch, $sessionEpoch)) {
+        end_app_session();
+        return null;
+    }
+    $_SESSION['session_epoch'] = $currentEpoch;
 
     try {
         $stmt = db()->prepare(

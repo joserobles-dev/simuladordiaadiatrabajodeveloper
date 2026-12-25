@@ -331,8 +331,32 @@ try {
 
             $config = app_config();
             $resetConfig = isset($config['reset']) && is_array($config['reset']) ? $config['reset'] : [];
-            $result = reset_database_with_backup(db(), $resetConfig);
+            try {
+                $result = reset_database_with_backup(db(), $resetConfig);
+            } catch (Throwable $e) {
+                log_app('Reinicio de BD fallido por docente #' . (int) $user['id'] . ': ' . $e->getMessage());
+                throw $e;
+            }
+
+            // Invalida las sesiones del resto de usuarios y conserva la del
+            // docente que ha ejecutado el reinicio (si su cuenta sigue existiendo).
+            $epochRotated = false;
+            try {
+                $_SESSION['session_epoch'] = rotate_session_epoch();
+                $epochRotated = true;
+            } catch (Throwable $e) {
+                log_app('No se pudo rotar la epoca de sesiones tras el reinicio: ' . $e->getMessage());
+            }
             $newCsrf = rotate_csrf_token();
+
+            log_app(
+                'Reinicio de BD ejecutado por docente #' . (int) $user['id']
+                . '; copia=' . $result['backup']['name']
+                . '; tablas_esquema=' . (int) $result['tables']
+                . '; seed=' . ($result['seeded'] ? '1' : '0')
+                . '; usuarios_conservados=' . ($result['preserved_users'] ? '1' : '0')
+                . '; sesiones_invalidadas=' . ($epochRotated ? '1' : '0')
+            );
 
             json_response([
                 'status' => 'success',
@@ -340,6 +364,8 @@ try {
                 'backup' => $result['backup'],
                 'tables' => $result['tables'],
                 'seeded' => $result['seeded'],
+                'preserved_users' => $result['preserved_users'],
+                'sessions_revoked' => $epochRotated,
                 'csrf_token' => $newCsrf,
             ]);
 

@@ -32,7 +32,7 @@ Cuentas de ejemplo (solo entorno local):
 
 Para reiniciar la base de datos desde cero: `docker compose down -v && docker compose up -d --build`.
 
-El profesorado también dispone del botón **Reiniciar la base de datos** en la cabecera del panel: pide confirmación explícita en un diálogo modal, crea antes una copia de seguridad SQL completa en `app/storage/backups/` (carpeta bloqueada por web) y solo después recarga `app/sql/schema.sql` y el seed configurado. En Docker (entorno `development`) recarga el seed de ejemplo; en producción (`MODE=production`) solo aplica el esquema salvo que se configure un `seed_file` propio.
+El profesorado también dispone del botón **Reiniciar la base de datos** en la cabecera del panel: pide confirmación explícita en un diálogo modal, crea antes una copia de seguridad SQL completa en `app/storage/backups/` (carpeta bloqueada por web) y solo después reconstruye la base de datos. En desarrollo (Docker, `environment` distinto de `production`) recarga `app/sql/schema.sql` y el seed de ejemplo; en producción está **desactivado por defecto**. Para habilitarlo hay que configurarlo en `app/src/config.local.php` con `'enabled' => true` y un `seed_file` propio o `'preserve_users' => true` (nunca ambos): con `preserve_users` se conservan `users` y `sprints` y no se ejecuta seed. El reinicio solo elimina tablas declaradas en el esquema (`app/sql/schema.sql`); las tablas ajenas a la app quedan intactas y las vistas solo se borran si figuran en `allowed_views`. Además invalida las sesiones del resto de usuarios mediante un fichero de época en `app/storage/session_epoch`, conserva la sesión del docente que reinicia, rota el token CSRF y registra la auditoría en el log. La copia SQL puede restaurarse con phpMyAdmin o el cliente `mariadb`/`mysql` (ver [`DESPLIEGUE.md`](DESPLIEGUE.md)).
 
 ### Hosting compartido (cdmon u otro Apache + PHP)
 
@@ -99,13 +99,17 @@ El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_US
 │   ├── src/                      # config, db, helpers, bootstrap, auth, i18n, reset (no accesible por web)
 │   │   └── lang/                 # Diccionarios ca.php, es.php, en.php
 │   ├── sql/schema.sql            # Esquema MySQL/MariaDB
-│   ├── storage/backups/          # Copias SQL del reinicio (bloqueado por .htaccess, ignorado por Git)
+│   ├── storage/                  # backups/ y session_epoch (bloqueado por .htaccess, ignorado por Git)
 │   └── public/
 │       ├── inicio.html           # Portada (se sirve a través de index.php)
 │       ├── login.php             # Acceso
 │       ├── index.php             # Panel protegido
 │       ├── api.php               # API JSON
 │       └── assets/               # css/app.css, css/auth.css, js/i18n.js, js/api.js, js/app.js, js/training-cases.js, js/login.js
+├── tools/                        # check.mjs (lint PHP/JS) y validadores i18n, literales e IDs
+├── tests/e2e/                    # E2E de API, navegador, reset, restauración, i18n y axe-core
+├── package.json                  # Scripts npm y axe-core (solo desarrollo)
+├── .github/workflows/ci.yml      # CI: lint, validadores, Docker y E2E
 ├── MANUAL_DE_USO.md              # Manual en lenguaje sencillo para personas no programadoras
 ├── DESPLIEGUE.md                 # Docker, hosting y checklist de producción
 ├── SEGURIDAD_Y_ACCESIBILIDAD.md  # Controles OWASP y WCAG 2.2 AA
@@ -137,11 +141,27 @@ Resumen de lo aplicado (detalle y checklist en [`SEGURIDAD_Y_ACCESIBILIDAD.md`](
 - WCAG 2.2 AA: skip link, landmarks, jerarquía de encabezados, foco visible, errores con `role="alert"`, estados con `aria-live`, `aria-current`, `lang`/`hreflang` en el selector de idioma, objetivos táctiles de al menos 44 px, `prefers-reduced-motion` y reflow sin scroll horizontal a 320 px.
 - La guía paso a paso es un diálogo no modal (`role="dialog"`, `aria-modal="false"`) con región `aria-live="polite"`, foco inicial en el título solo al abrirla a mano, retorno de foco al botón **Guía** al cerrarla y cierre con `Esc`.
 - El modo práctica reutiliza el mismo patrón de diálogo no modal (`aria-modal="false"`), anuncia los aciertos en una región `role="status"` y los errores en `role="alert"`, enfoca el campo o control que hay que corregir y guarda el progreso sin datos sensibles. Las validaciones de práctica son una ayuda didáctica en cliente: la API sigue validando permisos, CSRF y reglas del modo guiado en servidor.
-- El reinicio de base de datos es una acción destructiva solo para docentes: el botón ni siquiera se renderiza para el alumnado, la API responde `403` a roles no docentes, exige `POST`, CSRF y `confirm: true`, crea la copia de seguridad antes de borrar nada y la guarda fuera de `app/public` en `app/storage/backups/` con reglas de denegación web. El diálogo modal usa `role="dialog" aria-modal="true"`, foco inicial en el título, trampa de foco, `Esc` para cancelar, foco devuelto al botón y refuerzo de confirmación con casilla. El token CSRF se rota tras el reinicio correcto.
+- El reinicio de base de datos es una acción destructiva solo para docentes: el botón ni siquiera se renderiza para el alumnado ni en producción si `reset.enabled` no es `true`, la API responde `403` a roles no docentes o si está desactivado, exige `POST`, CSRF y `confirm: true`, crea la copia de seguridad antes de borrar nada y la guarda fuera de `app/public` en `app/storage/backups/` con reglas de denegación web. Solo borra tablas declaradas en el esquema (las tablas ajenas quedan intactas; las vistas solo si están en `allowed_views`) y exige un seed válido o `preserve_users` (que conserva `users` y `sprints`). El diálogo modal usa `role="dialog" aria-modal="true"`, foco inicial en el título, trampa de foco, `Esc` para cancelar, foco devuelto al botón y refuerzo de confirmación con casilla. El token CSRF se rota tras el reinicio correcto, se invalida el resto de sesiones abiertas rotando la época en `app/storage/session_epoch` y la operación o el fallo quedan registrados en el log.
+
+## Calidad y pruebas
+
+Requisitos: Node.js 20+ (probado con 22 y 24), PHP 8.2+ para el lint local (la app se ejecuta en PHP 8.5/8.6) y Docker para los E2E.
+
+```powershell
+npm ci                 # instala axe-core (solo desarrollo)
+npm run check          # lint PHP/JS + claves i18n, literales, IDs e i18n.js actualizado
+npm test               # check + todos los E2E contra Docker (deja la BD en seed limpio)
+npm run test:e2e       # solo E2E (requiere docker compose up -d)
+npm run test:a11y      # solo auditoría axe-core WCAG 2.2 AA
+npm run i18n:build     # regenera app/public/assets/js/i18n.js desde app/src/lang/*.php
+```
+
+Los E2E de `tests/e2e/` cubren API, navegador real (Chrome headless por CDP), multidioma, reinicio y endurecimiento del reset, restauración real de una copia SQL y auditoría axe-core de portada, login, paneles, guía, práctica y diálogo de reinicio. El runner `tests/e2e/run-all.mjs` deja la base de datos en seed limpio antes de cada suite y borra las copias generadas durante las pruebas. El workflow `.github/workflows/ci.yml` ejecuta lo mismo en Ubuntu con PHP 8.5, Node 22, Docker y Chrome.
 
 ## Notas de desarrollo
 
 - PHP de XAMPP (8.2) sirve para lint/pruebas locales básicas, pero el entorno de referencia es Docker con PHP 8.5/8.6.
 - No uses `app/public/install.php` ni `app/public/init_users.php` desde el navegador: están bloqueados y ya no crean usuarios.
 - Si cambias el esquema, actualiza `app/sql/schema.sql` y, si afecta a la demo, `docker/mysql/seed.sql`. En instalaciones existentes, aplica el `ALTER TABLE` correspondiente (ver [`DESPLIEGUE.md`](DESPLIEGUE.md)).
-- Si cambias textos de interfaz, actualiza los tres diccionarios de `app/src/lang/` y regenera `app/public/assets/js/i18n.js`.
+- Si cambias textos de interfaz, actualiza los tres diccionarios de `app/src/lang/` y regenera `app/public/assets/js/i18n.js` con `npm run i18n:build`; `npm run check` falla si falta alguna clave, literal o el `i18n.js` está desactualizado.
+- `tools/` y `tests/` son solo de desarrollo: no se sirven por web (`.htaccess` devuelve `403`) y no son necesarios en el hosting de producción.

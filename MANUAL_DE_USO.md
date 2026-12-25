@@ -171,16 +171,18 @@ El alumnado en modo guiado recibe casos compatibles con el momento de la ruta en
 
 ### 4.10. Reiniciar la base de datos (solo docente)
 
-En la cabecera del panel, el profesorado ve el botón **Reiniciar la base de datos**. Es una acción reservada al rol docente: el alumnado no ve el botón y, aunque intentara llamar a la API, el servidor lo rechaza.
+En la cabecera del panel, el profesorado puede ver el botón **Reiniciar la base de datos**. Es una acción reservada al rol docente: el alumnado no ve el botón y, aunque intentara llamar a la API, el servidor lo rechaza. En instalaciones de producción el botón está **desactivado por defecto**: solo aparece si la persona responsable técnica lo ha habilitado expresamente en la configuración (con un estado inicial propio o conservando las cuentas y el sprint actuales). En la demostración local sí aparece.
 
 Al pulsarlo se abre un diálogo que explica lo que va a ocurrir y pide una confirmación explícita:
 
 - Se crea **primero una copia de seguridad SQL completa** en el servidor, en la carpeta protegida `app/storage/backups/`. La web no permite descargar ni listar esas copias (responden `403`).
 - Si la copia de seguridad falla, **no se toca nada**: la base de datos queda exactamente como estaba y se muestra el error.
-- Solo si la copia se crea correctamente se borran las tablas y vistas y se recarga el esquema y los datos iniciales configurados (en la demostración local, el seed de ejemplo; en producción, solo el esquema salvo configuración propia).
-- Si tu cuenta no existe en el estado inicial restaurado, la aplicación cerrará la sesión y te pedirá entrar de nuevo. El alumnado debe saber que todo su trabajo del sprint se habrá borrado y que quizá tenga que volver a iniciar sesión.
+- Solo si la copia se crea correctamente se borran los datos de la aplicación y se recarga el estado inicial configurado. Solo se borran las tablas del simulador: si la base de datos se comparte con otras aplicaciones, esas tablas ajenas no se tocan.
+- En la demostración local se recargan el esquema y los datos de ejemplo. En producción, según cómo lo haya configurado la persona responsable técnica, se puede recargar un archivo inicial propio o **conservar las cuentas de usuario y el sprint** y borrar solo el resto (tickets, standups, commits, PR, mensajes, etc.).
+- Las sesiones abiertas del resto de usuarios se cierran: el alumnado (y cualquier otra persona conectada) tendrá que volver a iniciar sesión. Tú conservas tu sesión si tu cuenta sigue existiendo en el estado restaurado; si no existe, también se cierra la tuya y tendrás que entrar con una cuenta válida.
+- El resultado queda anotado en el registro del servidor para saber quién lo hizo y qué copia se creó.
 
-Hay que marcar la casilla de confirmación para habilitar el botón de reinicio. La lista de avisos indica dónde se guardará la copia, que se perderán los datos actuales y que el alumnado tendrá que volver a iniciar sesión. Se puede cerrar sin hacer nada con **Cancelar**, con la `X` o con la tecla `Esc`. Al terminar correctamente se muestra el nombre del archivo de copia para poder localizarlo si hace falta restaurar un estado anterior.
+Hay que marcar la casilla de confirmación para habilitar el botón de reinicio. La lista de avisos indica dónde se guardará la copia, que se perderán los datos actuales y que el resto de usuarios tendrá que volver a iniciar sesión. Se puede cerrar sin hacer nada con **Cancelar**, con la `X` o con la tecla `Esc`. Al terminar correctamente se muestra el nombre del archivo de copia para poder localizarlo si hace falta restaurar un estado anterior; restaurar una copia requiere importarla con herramientas de administración de la base de datos (por ejemplo, phpMyAdmin), no se hace desde el panel.
 
 En un aula, una rutina recomendable es reiniciar entre grupos y guardar las copias fuera de la carpeta pública o descargarlas por un canal administrativo seguro, ya que pueden contener correos y datos del alumnado.
 
@@ -253,7 +255,7 @@ Se marca como superado automáticamente y no se vuelve a enviar, de modo que no 
 No. El alumnado recibe una guía centrada en su recorrido diario (Resumen, Tablero, Standup, Commits, Chat, Equipo y Cierre) y el profesorado otra centrada en el seguimiento de la clase y la gestión de modos. Se elige automáticamente según el rol de la cuenta.
 
 **¿Quién puede reiniciar la base de datos y qué pasa con mis datos?**
-Solo el profesorado. Al reiniciar se guarda antes una copia SQL de seguridad en el servidor y después se deja la base de datos en el estado inicial; se borran los tickets, mensajes, commits, PR y cambios de modo realizados. Si la copia falla, el reinicio se cancela. Si tu cuenta no vuelve a existir en el estado inicial, la aplicación cerrará tu sesión y tendrás que entrar de nuevo. Si sois alumnado y necesitáis recuperar algo, pedídselo al profesorado, que puede consultar la copia si la conserva.
+Solo el profesorado, siempre que la instalación tenga el reinicio habilitado (en producción suele estar desactivado por defecto por seguridad). Al reiniciar se guarda antes una copia SQL de seguridad en el servidor y después se borran los datos de la aplicación del simulador (los tickets, mensajes, commits, PR y cambios de modo); las tablas de otras aplicaciones que compartan la base de datos no se tocan. Según la configuración, se recargan los datos iniciales o se conservan las cuentas y el sprint actuales. Si la copia falla, el reinicio se cancela. Las sesiones abiertas del alumnado y del resto de usuarios se cierran y tendrán que volver a iniciar sesión; si tu cuenta no vuelve a existir en el estado inicial, la sesión del docente también se cierra. Si sois alumnado y necesitáis recuperar algo, pedídselo al profesorado, que puede consultar la copia si la conserva.
 
 ## 8. Seguridad y buen uso
 
@@ -261,7 +263,7 @@ Solo el profesorado. Al reiniciar se guarda antes una copia SQL de seguridad en 
 - Cierra sesión al terminar, especialmente en ordenadores compartidos.
 - Los mensajes del chat y los textos de los tickets los ve el equipo y el profesorado: evita incluir datos personales innecesarios.
 - Las cuentas de demostración son solo para pruebas locales. En un entorno real deben utilizarse cuentas propias con contraseñas robustas.
-- Si eres docente, antes de **Reiniciar la base de datos** asegúrate de que no hay trabajo del grupo pendiente de guardar: la copia de seguridad previa permite recuperarlo si la conservas, pero el reinicio borra los datos de la aplicación.
+- Si eres docente, antes de **Reiniciar la base de datos** asegúrate de que no hay trabajo del grupo pendiente de guardar: la copia de seguridad previa permite recuperarlo si la conservas y la importas con herramientas de administración, pero el reinicio borra los datos de la aplicación del simulador y cierra las sesiones del alumnado.
 - Las copias de seguridad de la base de datos contienen datos personales del alumnado: no las compartas ni las dejes en equipos públicos.
 
 ## 9. Créditos y licencia

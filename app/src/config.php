@@ -21,7 +21,19 @@ function app_config(): array
         return ($value !== false && $value !== '') ? $value : $default;
     };
 
-    $environment = $env('MODE', 'development');
+    $localFile = __DIR__ . '/config.local.php';
+    $local = [];
+    if (is_file($localFile)) {
+        $loaded = require $localFile;
+        if (is_array($loaded)) {
+            $local = $loaded;
+        }
+    }
+
+    $environment = isset($local['environment']) && is_string($local['environment']) && $local['environment'] !== ''
+        ? $local['environment']
+        : $env('MODE', 'development');
+    $isProduction = $environment === 'production';
     $demoSeed = dirname(__DIR__, 2) . '/docker/mysql/seed.sql';
 
     $config = [
@@ -42,23 +54,24 @@ function app_config(): array
             'login_ip_max_attempts' => 8,
             'login_window_seconds' => 900,
             'max_body_bytes' => 65536,
+            'session_epoch_file' => dirname(__DIR__) . '/storage/session_epoch',
         ],
-        // Reinicio de la BD desde el panel docente. En desarrollo/demo local se
-        // recargan esquema y seed de ejemplo; en producción solo se aplica el
-        // esquema salvo que se configure un 'seed_file' propio explícitamente.
+        // Reinicio de la BD desde el panel docente. Desactivado por defecto en
+        // producción: para permitirlo hay que activarlo explícitamente y
+        // configurar un seed propio o 'preserve_users' => true. En desarrollo
+        // se recargan esquema y seed de ejemplo.
         'reset' => [
+            'enabled' => !$isProduction,
             'backup_dir' => dirname(__DIR__) . '/storage/backups',
             'schema_file' => __DIR__ . '/../sql/schema.sql',
-            'seed_file' => $environment === 'production' ? false : $demoSeed,
+            'seed_file' => $isProduction ? false : $demoSeed,
+            'preserve_users' => false,
+            'allowed_views' => [],
         ],
     ];
 
-    $localFile = __DIR__ . '/config.local.php';
-    if (is_file($localFile)) {
-        $local = require $localFile;
-        if (is_array($local)) {
-            $config = array_replace_recursive($config, $local);
-        }
+    if ($local !== []) {
+        $config = array_replace_recursive($config, $local);
     }
 
     return $config;

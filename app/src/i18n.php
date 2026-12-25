@@ -204,7 +204,7 @@ function language_switcher(?string $baseUrl = null, array $query = [], string $c
         $attrs = ' href="' . htmlspecialchars($href, ENT_QUOTES, 'UTF-8') . '"'
             . ' hreflang="' . $locale . '"'
             . ' lang="' . $locale . '"'
-            . ' aria-label="' . htmlspecialchars($names[$locale] ?? $locale, ENT_QUOTES, 'UTF-8') . '"';
+            . ' aria-label="' . te('lang.switch_item_aria', ['name' => $names[$locale] ?? $locale, 'code' => strtoupper($locale)]) . '"';
         if ($locale === $current) {
             $attrs .= ' aria-current="true"';
         }

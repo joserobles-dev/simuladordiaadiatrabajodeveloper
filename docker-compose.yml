@@ -20,6 +20,7 @@ services:
       DB_PASS: ${DB_PASS:-simulador_pass}
     volumes:
       - ./:/var/www/html/simuladordiaadiatrabajodeveloper
+    command: ["sh", "-c", "mkdir -p /var/www/html/simuladordiaadiatrabajodeveloper/app/storage/backups && chmod 0777 /var/www/html/simuladordiaadiatrabajodeveloper/app/storage /var/www/html/simuladordiaadiatrabajodeveloper/app/storage/backups && exec apache2-foreground"]
     depends_on:
       db:
         condition: service_healthy

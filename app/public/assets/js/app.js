@@ -1088,6 +1088,7 @@
 
     function openGuide(moveFocus) {
         if (!state.data) return;
+        if (state.reset.open) return;
         if (!guideSteps().length) return;
         if (state.training.offerOpen) closeTrainingOffer(false);
         if (state.training.open) closeTraining(false);
