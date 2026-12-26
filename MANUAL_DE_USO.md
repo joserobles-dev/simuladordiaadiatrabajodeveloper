@@ -65,6 +65,8 @@ El profesorado usa la herramienta para acompañar y supervisar la práctica. Le 
 
 El panel del docente muestra las mismas secciones que el alumnado, con permisos adicionales para gestionar el modo de aprendizaje y supervisar el trabajo de todo el equipo.
 
+Además, el profesorado con el rol de **superadministrador** (una cuenta docente de confianza designada al instalar el simulador o por otra persona superadministradora) dispone de la pestaña **Administración** para dar de alta cuentas, restablecer contraseñas, gestionar quién es docente o alumnado y crear o activar sprints, todo desde la web y sin tocar SQL.
+
 ### 3.3. Personas visitantes, familias o responsables del centro
 
 Quien visita la web por primera vez, sin cuenta, puede entender el proyecto en pocos minutos:
@@ -82,7 +84,7 @@ Los responsables del centro o las familias pueden así valorar el enfoque didác
 
 1. Abre en el navegador la dirección que te haya facilitado el centro. Por ejemplo, en una instalación local o de prueba: `http://localhost:8080/simuladordiaadiatrabajodeveloper/`.
 2. En la portada, elige **Entrar como alumno** o **Entrar como docente**.
-3. Escribe tu correo y tu contraseña.
+3. Escribe tu correo y tu contraseña. La cuenta te la facilita el profesorado o la persona superadministradora; no hay auto-registro ni recuperación de contraseña por correo. En una instalación local de demostración, la pantalla de acceso muestra además unas cuentas de ejemplo que no aparecen en producción.
 4. Si quieres cambiar el idioma, usa el selector **CA · ES · EN** situado en la cabecera. El idioma elegido se recuerda en el navegador.
 5. Pulsa **Iniciar sesión**.
 
@@ -113,6 +115,8 @@ Al entrar verás una cabecera con el nombre del proyecto, tu nombre, tu rol, el 
 5. **Chat del equipo**: mensajes organizados por canal (General, Frontend, Backend, QA y Random).
 6. **Equipo y modo**: quién está en el equipo, qué rol tiene y cómo se trabaja (modo guiado o libre).
 7. **Cierre de jornada**: la lista de comprobación final antes de cerrar el día.
+
+Las cuentas con rol de superadministrador ven además una octava sección, **Administración**, explicada en el apartado 4.11.
 
 ### 4.4. Modo guiado: la ruta recomendada
 
@@ -186,11 +190,33 @@ Hay que marcar la casilla de confirmación para habilitar el botón de reinicio.
 
 En un aula, una rutina recomendable es reiniciar entre grupos y guardar las copias fuera de la carpeta pública o descargarlas por un canal administrativo seguro, ya que pueden contener correos y datos del alumnado.
 
+### 4.11. Administración de cuentas y sprints (solo superadministrador)
+
+Si tu cuenta tiene el rol de **superadministrador** (siempre una cuenta docente de confianza), en la barra de navegación del panel aparece una pestaña más, **Administración**. El resto de cuentas —incluido el profesorado normal y el alumnado— no ven esa pestaña y el servidor rechaza cualquier intento de usar sus funciones.
+
+Desde **Administración** se gestiona el aula completa sin tocar la base de datos:
+
+- **Crear una cuenta**: nombre, correo, contraseña (con confirmación), rol del equipo (Docente, Producto, Liderazgo técnico, Frontend, Backend o QA), modo inicial (guiado o libre) y, si procede, marcar la cuenta como superadministradora. Solo una cuenta con rol Docente puede ser superadministradora. La contraseña debe tener al menos 10 caracteres.
+- **Editar una cuenta**: cambiar nombre, rol, modo guiado/libre o el permiso de superadministrador. Si se deja la contraseña en blanco, no se toca. Si se escribe una contraseña nueva, esa cuenta se actualiza y se cierran todas sus sesiones abiertas; tendrá que entrar con la contraseña nueva.
+- **Eliminar una cuenta**: el botón pide una confirmación en dos pasos (primer clic para confirmar y un segundo clic antes de 6 segundos). Al eliminar una cuenta se borran también sus datos asociados según el esquema (standups, mensajes, commits propios, etc.), así que conviene usarlo solo cuando la cuenta no deba conservar historia.
+- **Crear un sprint**: nombre, objetivo, fechas de inicio y fin coherentes (el fin no puede ser anterior al inicio) y estado inicial planificado, activo o cerrado. Si se marca como activo, el sprint activo anterior pasa a cerrado.
+- **Activar un sprint existente**: solo puede haber un sprint activo a la vez; al activar uno, el anterior se cierra automáticamente. Los sprints cerrados se conservan como histórico.
+
+Protecciones pensadas para evitar errores graves:
+
+- Nadie puede quitarse a sí mismo el papel de superadministrador ni eliminar su propia cuenta desde el panel.
+- No se puede dejar el sistema sin ningún superadministrador: si solo queda uno, no se puede degradar ni eliminar.
+- Una cuenta de alumnado no puede ser superadministradora.
+- Todas las acciones quedan anotadas en el registro del servidor (quién crea, edita, restablece contraseñas, elimina o activa sprints), sin guardar contraseñas.
+
+Recomendaciones de uso: ten siempre al menos dos cuentas docentes superadministradoras de confianza o guarda bien la contraseña de la única, porque no hay recuperación automática por correo. Si un docente olvida su contraseña, otro superadministrador puede restablecérsela desde **Administración**; si la olvida el único superadministrador, habrá que recuperar el acceso con ayuda técnica sobre la base de datos.
+
 ## 5. Roles del equipo
 
 | Rol | En qué colabora |
 |---|---|
 | Docente | Acompaña, supervisa, ajusta modos y bloqueos, y revisa el conjunto del aula. |
+| Docente superadministrador | Además de lo anterior, gestiona cuentas y sprints desde la pestaña **Administración** (crear, editar, restablecer contraseñas y eliminar). Solo debe existir en una persona de confianza. |
 | Producto (Product Owner) | Ayuda a ordenar prioridades y aclarar qué aporta cada ticket. |
 | Liderazgo técnico (Tech Lead) | Orienta decisiones técnicas y revisión del trabajo. |
 | Frontend | Se ocupa de la parte visible e interactiva de la aplicación. |
@@ -222,7 +248,16 @@ Los roles son orientativos y rotativos: lo importante es practicar la colaboraci
 No. Solo un navegador actualizado. El centro o quien administre la instalación se encarga de que la web esté disponible.
 
 **¿Dónde consigo mi usuario y mi contraseña?**
-Los facilita el profesorado o el centro. En una instalación local de demostración existen cuentas de ejemplo que aparecen en la propia pantalla de acceso; no deben usarse en un entorno real.
+Los facilita el profesorado o la persona superadministradora, que crea las cuentas desde la pestaña **Administración** del panel. No hay auto-registro ni recuperación de contraseña por correo: si olvidas la contraseña, pide a un docente o superadministrador que te la restablezca. En una instalación local de demostración existen cuentas de ejemplo que aparecen en la propia pantalla de acceso; no aparecen en producción y no deben usarse en un entorno real.
+
+**¿Olvidé mi contraseña, qué hago?**
+Pide a tu docente o a la persona superadministradora que te asigne una nueva desde **Administración**. Al cambiarla, tu sesión anterior se cierra y tendrás que entrar con la contraseña nueva. No se envía ningún correo automático.
+
+**¿Puedo registrarme yo solo?**
+No. Las cuentas las crea el profesorado o la persona superadministradora para evitar que entren personas ajenas al aula.
+
+**¿Cómo se instala el simulador por primera vez?**
+La persona responsable técnica lo instala una sola vez desde un asistente web protegido con un token secreto. Ese asistente crea las tablas, la primera cuenta docente superadministradora y el sprint inicial, y después se bloquea solo. El resto de cuentas se crean desde la pestaña **Administración** o mediante las herramientas de administración de la base de datos. Los detalles técnicos están en `DESPLIEGUE.md`.
 
 **¿Puedo cambiar el idioma?**
 Sí. En la portada, en el acceso y en el panel hay un selector con catalán, castellano e inglés. El catalán es el idioma por defecto. La elección se guarda en el navegador.
@@ -260,9 +295,11 @@ Solo el profesorado, siempre que la instalación tenga el reinicio habilitado (e
 ## 8. Seguridad y buen uso
 
 - No compartas tu contraseña ni la escribas delante de otras personas.
+- La cuenta de **superadministrador** tiene privilegios para crear, modificar y eliminar cuentas y sprints: úsala solo la persona responsable de confianza, con una contraseña larga y única, y no la uses para el trabajo diario del aula si existe otra cuenta docente.
+- Si eres superadministrador, mantén al menos dos cuentas docentes superadministradoras de confianza o guarda muy bien la contraseña: no hay recuperación automática por correo.
 - Cierra sesión al terminar, especialmente en ordenadores compartidos.
 - Los mensajes del chat y los textos de los tickets los ve el equipo y el profesorado: evita incluir datos personales innecesarios.
-- Las cuentas de demostración son solo para pruebas locales. En un entorno real deben utilizarse cuentas propias con contraseñas robustas.
+- Las cuentas de demostración son solo para pruebas locales. En un entorno real deben utilizarse cuentas propias con contraseñas robustas; en producción la pantalla de acceso oculta la tabla de cuentas demo.
 - Si eres docente, antes de **Reiniciar la base de datos** asegúrate de que no hay trabajo del grupo pendiente de guardar: la copia de seguridad previa permite recuperarlo si la conservas y la importas con herramientas de administración, pero el reinicio borra los datos de la aplicación del simulador y cierra las sesiones del alumnado.
 - Las copias de seguridad de la base de datos contienen datos personales del alumnado: no las compartas ni las dejes en equipos públicos.
 

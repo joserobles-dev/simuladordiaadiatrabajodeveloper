@@ -4,7 +4,15 @@ Simulador de aula para practicar el flujo **Agile/Scrum** de un equipo fullstack
 
 El proyecto está portabilizado para funcionar igual en la raíz de un dominio o en un subdirectorio, como `https://puntomalgratdemar.com/simuladordiaadiatrabajodeveloper/`, y mantiene una estética editorial propia (papel `#F4F1EA`, tinta `#16171A`, acento `#1E6B52`).
 
-La interfaz está disponible en **catalán (idioma principal y por defecto), castellano e inglés**: portada, acceso, panel, mensajes del servidor, errores de JavaScript y selector de idioma persistente.
+La interfaz está disponible en **catalán (idioma principal y por defecto), castellano e inglés**: portada, acceso, panel, mensajes del servidor, errores de JavaScript y selector de idioma persistente. Incluye favicon SVG propio (`app/public/assets/favicon.svg`) y, en producción, oculta las cuentas demo locales.
+
+## Estado del proyecto
+
+Estado actual (diciembre de 2026): **funcional, probado y desplegable en cdmon**.
+
+- **Listo y probado**: portada, acceso, panel docente/alumnado con 7 vistas, guía paso a paso, modo Práctica (200 casos), modo guiado/libre, reinicio de base de datos con copia previa y endurecimiento para producción, asistente web de primera instalación, panel de Administración para el superadministrador, generador SQL alternativo para phpMyAdmin, multidioma completo (ca/es/en), favicon, auditoría WCAG 2.2 AA con axe-core, CI y 13 suites E2E.
+- **Comprobado en local**: `npm run check` OK y `npm test` con **13 suites E2E OK y 0 fallos** sobre PHP 8.5 + MariaDB 11.4 (incluye instalación web, Administración, permisos, reset endurecido, restauración de copia real, i18n, reflow 320 px y axe-core en panel de Administración).
+- **Limitaciones conocidas y pendientes recomendados**: revisión manual con lector de pantalla real (NVDA/JAWS/VoiceOver), auditoría externa de seguridad/accesibilidad antes de un uso crítico, y verificación del workflow de CI tras el push. No hay MFA, recuperación de contraseña por correo, auto-registro ni copias programadas (decisiones de alcance; ver [`SEGURIDAD_Y_ACCESIBILIDAD.md`](SEGURIDAD_Y_ACCESIBILIDAD.md)).
 
 ## Puesta en marcha rápida
 
@@ -26,9 +34,11 @@ Cuentas de ejemplo (solo entorno local):
 
 | Rol | Correo | Contraseña |
 |---|---|---|
-| Docente | `admin@alumno.com` | `admin123` |
+| Docente superadministrador | `admin@alumno.com` | `admin123` |
 | Alumno (guiado) | `juan.perez@alumno.com` | `juan123` |
 | Alumno (guiado) | `juan.dev@empresa.com` | `devJuanPass` |
+
+La tabla de cuentas demo de la pantalla de acceso solo se muestra en desarrollo; con `environment => 'production'` desaparece (y el reinicio no carga el seed demo).
 
 Para reiniciar la base de datos desde cero: `docker compose down -v && docker compose up -d --build`.
 
@@ -74,7 +84,7 @@ El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_US
 - **Portada editorial** (`app/public/inicio.html`) servida por el `index.php` raíz con CSP por `nonce`, `<base>` dinámico y demostración local-first del motor guiado/libre y de la cola de commits. Totalmente traducida y con selector de idioma.
 - **Acceso** (`app/public/login.php`) con formulario accesible, selector de idioma, cuentas demo plegables solo en entorno local (ocultas con `environment => 'production'`) y feedback de errores.
 - **Asistente web de primera instalación y panel de Administración** (`app/public/setup.php`, `app/src/setup.php`, `app/src/admin.php`): `setup.php` solo existe con `setup.token`/`SETUP_TOKEN` (mínimo 16 caracteres), base de datos sin usuarios y sin `app/storage/setup.lock`; con límite de intentos, crea esquema + docente `is_superadmin` + sprint activo, rota la época de sesiones y queda bloqueado para siempre. Después, las cuentas con `is_superadmin = 1` disponen de la vista **Administración** para crear/editar/eliminar usuarios (con confirmación en dos pasos), restablecer contraseñas (revocando sus sesiones vía `session_version`), y crear o activar sprints; la API responde `403` al resto de roles y protege al propio superadministrador y al último que quede. `tools/make-install-sql.php` ofrece un SQL equivalente para phpMyAdmin.
-- **Panel** (`app/public/index.php`) con siete vistas: Resumen, Tablero, Standup diario, Commits y PRs, Chat del equipo, Equipo y modo, y Cierre de jornada.
+- **Panel** (`app/public/index.php`) con siete vistas para todo el equipo: Resumen, Tablero, Standup diario, Commits y PRs, Chat del equipo, Equipo y modo, y Cierre de jornada. Las cuentas superadministradoras ven además la vista **Administración**.
 - **Asistente paso a paso («Guía»)** (`app/public/index.php`, `app.js`, `app.css`): tarjeta flotante accesible con recorridos distintos para alumnado y profesorado, lenguaje llano y analogías para personas no programadoras, resaltado del elemento explicado, navegación automática entre vistas, atajos de teclado (`Esc`), autoarranque desactivable por cuenta (`users.assistant_enabled` vía `set_assistant`) y botón **Guía** en la cabecera para reabrirlo cuando se quiera. Si el autoarranque está desactivado, aparece además un botón visible **Reactivar guía** al lado de **Guía**; al completar los 9 pasos se ofrece practicar con un caso de ejemplo.
 - **Modo práctica («Práctica»)** (`app/public/assets/js/training-cases.js`, `app.js`): entrenamiento guiado con **200 casos deterministas** sobre el día a día de un programador (crear y mover tickets, asignar, standup, commits, sincronización, Pull Requests, chat, cambio de modo y cierre de jornada). Cada caso indica la pantalla, la tarea y los datos exactos que hay que introducir, valida antes de llamar a la API, corrige los errores sin modificar datos y cuenta como superado el caso que ya estuviera registrado. El progreso se guarda por usuario en `localStorage` (`sim-training-v1:<userId>`) y hay botones para **Siguiente caso**, **Otro caso** y **Empezar de nuevo**.
 - **Reinicio de base de datos con copia previa (solo docente)** (`app/src/reset.php`, `api.php`, `app.js`, `app.css`): botón visible en la cabecera solo para el rol docente, diálogo modal accesible con confirmación obligatoria (casilla + botón), aviso de pérdida de datos y de sesión, y endpoint `reset_database` protegido con CSRF, rol docente en servidor y confirmación booleana estricta. Antes de tocar la base de datos genera un volcado SQL completo con PDO en `app/storage/backups/` (bloqueado por `.htaccess` y por regla del `.htaccess` raíz); si la copia falla, aborta sin modificar la BD. Tras un reinicio correcto rota el token CSRF, recarga los datos y muestra el nombre del archivo de copia. En producción no carga el seed demo por defecto.
@@ -82,6 +92,51 @@ El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_US
 - **Backend** (`app/src/`) sin frameworks: configuración por entorno, conexión PDO única, helpers de validación, autenticación con `password_hash`/`password_verify`, sesiones estrictas e i18n (`i18n.php` + diccionarios en `src/lang/`).
 - **Base de datos** (`app/sql/schema.sql`): usuarios, sprints, tickets, standups, commits locales, Pull Requests, mensajes, despliegues, wiki/ADR y retrospectiva.
 - **Frontend vanilla** (`app/public/assets/`): sin CDN ni Bundler, DOM construido con `textContent`, formularios nativos accesibles, CSS con foco visible, contraste AA y reflow hasta 320 px, y `i18n.js` con los diccionarios de catalán, castellano e inglés.
+
+## Configuración
+
+Precedencia de configuración (`app/src/config.php`): `app/src/config.local.php` (opcional, no versionado) → variables de entorno → valores por defecto de desarrollo. En Docker se puede usar `.env`; en cdmon lo habitual es crear `config.local.php` en el servidor. El archivo se fusiona de forma recursiva con los valores por defecto y está bloqueado por `.htaccess`.
+
+| Clave | Variables de entorno | Valor por defecto | Uso |
+|---|---|---|---|
+| `environment` | `MODE` | `development` | Con `production` se desactiva el reset por defecto y se ocultan las cuentas demo del login. |
+| `appName` | `APP_NAME` | `Simulador de Equipo Fullstack` | Nombre visible. |
+| `timezone` | `APP_TIMEZONE` | `Europe/Madrid` | Zona horaria de fechas y horas. |
+| `db` | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` | `localhost`, `3306`, `simudor`, `root`, vacío | Conexión PDO a MariaDB/MySQL. |
+| `setup.token` | `SETUP_TOKEN` | vacío | Token del asistente web (`setup.php`), mínimo 16 caracteres. Solo para la primera instalación; eliminarlo después. |
+| `setup.lock_file` | — | `app/storage/setup.lock` | Archivo de bloqueo que deja el asistente tras instalar. |
+| `reset.enabled` | — | `true` en desarrollo, `false` en producción | Habilita el botón y el endpoint de reinicio docente. |
+| `reset.backup_dir` | — | `app/storage/backups` | Carpeta de copias previas al reinicio (escribible por PHP y bloqueada por web). |
+| `reset.schema_file` | — | `app/sql/schema.sql` | Esquema que se reaplica tras el borrado. |
+| `reset.seed_file` | — | seed demo en desarrollo, `false` en producción | Seed propio a recargar. Excluyente con `preserve_users`. |
+| `reset.preserve_users` | — | `false` | Si es `true`, conserva `users` y `sprints` y no ejecuta seed. Excluyente con `seed_file`. |
+| `reset.allowed_views` | — | `[]` | Vistas propias que el reinicio puede eliminar; por defecto no toca ninguna. |
+| `security.session_epoch_file` | — | `app/storage/session_epoch` | Época para invalidar sesiones tras un reinicio o instalación. |
+| `security.session_idle_seconds`, `login_max_attempts`, `login_ip_max_attempts`, `login_window_seconds`, `max_body_bytes` | — | `7200`, `5`, `8`, `900`, `65536` | Caducidad de sesión, límites de intentos de login y tamaño máximo del cuerpo JSON. |
+
+Ejemplo mínimo de producción en `app/src/config.local.php`:
+
+```php
+<?php
+declare(strict_types=1);
+
+return [
+    'environment' => 'production',
+    'db' => [
+        'host' => 'localhost',
+        'port' => 3306,
+        'name' => 'tu_base_de_datos',
+        'user' => 'tu_usuario',
+        'pass' => 'tu_contraseña',
+    ],
+    'setup' => [
+        // Solo durante la primera instalación; bórralo después.
+        'token' => 'una-cadena-aleatoria-de-16-o-mas-caracteres',
+    ],
+];
+```
+
+Los detalles del reinicio (modalidades A y B), la configuración de copias y la checklist de producción están en [`DESPLIEGUE.md`](DESPLIEGUE.md).
 
 ## Multidioma
 
@@ -102,7 +157,7 @@ El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_US
 ├── Dockerfile / docker-compose.yml
 ├── docker/                       # Apache, php.ini y seed de desarrollo
 ├── app/
-│   ├── src/                      # config, db, helpers, bootstrap, auth, i18n, reset (no accesible por web)
+│   ├── src/                      # config, db, helpers, bootstrap, auth, i18n, reset, admin y setup (no accesible por web)
 │   │   └── lang/                 # Diccionarios ca.php, es.php, en.php
 │   ├── sql/schema.sql            # Esquema MySQL/MariaDB
 │   │   └── migrations/           # Migraciones para instalaciones existentes
@@ -114,8 +169,8 @@ El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_US
 │       ├── index.php             # Panel protegido
 │       ├── api.php               # API JSON
 │       └── assets/               # css/app.css, css/auth.css, favicon.svg, js/i18n.js, js/api.js, js/app.js, js/training-cases.js, js/login.js
-├── tools/                        # check.mjs (lint PHP/JS) y validadores i18n, literales e IDs
-├── tests/e2e/                    # E2E de API, navegador, reset, restauración, i18n y axe-core
+├── tools/                        # check.mjs (lint PHP/JS), validadores i18n/literales/IDs y make-install-sql.php (SQL para phpMyAdmin)
+├── tests/e2e/                    # E2E de API, navegador, reset, restauración, i18n, admin, instalación y axe-core
 ├── package.json                  # Scripts npm y axe-core (solo desarrollo)
 ├── .github/workflows/ci.yml      # CI: lint, validadores, Docker y E2E
 ├── MANUAL_DE_USO.md              # Manual en lenguaje sencillo para personas no programadoras

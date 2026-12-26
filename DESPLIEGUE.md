@@ -100,7 +100,7 @@ La copia contiene el volcado completo de las tablas existentes en ese momento (c
 
 Objetivo: `https://puntomalgratdemar.com/simuladordiaadiatrabajodeveloper/`
 
-1. Sube el contenido del proyecto a la carpeta pública del dominio, **dentro de una carpeta `simuladordiaadiatrabajodeveloper/`**. En cdmon la carpeta pública suele llamarse `web/`, así que la ruta queda `web/simuladordiaadiatrabajodeveloper/` (en otros hostings es `public_html/`). Debe existir `.../simuladordiaadiatrabajodeveloper/index.php`. Sube `index.php`, `.htaccess` y la carpeta `app/` completa, incluidos los `.htaccess` ocultos de `app/storage/` y `app/storage/backups/`. No hace falta subir `.git`, `node_modules`, `docker`, `tests`, `tools`, `.github`, `package*.json`, documentación ni el `app/storage/session_epoch` de desarrollo. Si usas un ZIP, bórralo de `web/` después de extraerlo.
+1. Sube el contenido del proyecto a la carpeta pública del dominio, **dentro de una carpeta `simuladordiaadiatrabajodeveloper/`**. En cdmon la carpeta pública suele llamarse `web/`, así que la ruta queda `web/simuladordiaadiatrabajodeveloper/` (en otros hostings es `public_html/`). Debe existir `.../simuladordiaadiatrabajodeveloper/index.php`. Sube `index.php`, `.htaccess` y la carpeta `app/` completa (incluidos `app/public/setup.php`, `app/public/assets/favicon.svg` y los `.htaccess` ocultos de `app/storage/` y `app/storage/backups/`). No hace falta subir `.git`, `node_modules`, `docker`, `tests`, `tools`, `.github`, `package*.json`, documentación ni el `app/storage/session_epoch` de desarrollo. Si usas un ZIP, bórralo de `web/` después de extraerlo.
 2. Selecciona **PHP 8.5 o 8.6** para ese dominio/subdirectorio.
 3. Crea una base de datos y un usuario MySQL/MariaDB desde el panel.
 4. Configura la conexión y el token del asistente web en `app/src/config.local.php` (fuera de Git y bloqueado por `.htaccess`). El token solo hace falta durante la primera instalación: elige una cadena aleatoria de **al menos 16 caracteres** y bórrala cuando termines.
@@ -240,6 +240,17 @@ ALTER TABLE users
 
 Después marca tu cuenta docente de confianza como superadministradora (`UPDATE users SET is_superadmin = 1 WHERE email = 'tu-correo@dominio.com';`). Si las columnas ya existen, MariaDB devolverá un aviso de columna duplicada y no hay que hacer nada más. Las instalaciones muy antiguas pueden necesitar además `assistant_enabled` (`ADD COLUMN assistant_enabled TINYINT(1) NOT NULL DEFAULT 1 AFTER mode_locked_by_teacher;`); el esquema actual ya la incluye. En Docker no hace falta migrar: `docker compose down -v && docker compose up -d` recrea la base de datos desde el esquema actual.
 
+#### Actualización incremental por FTP
+
+Para actualizar una instalación ya existente sin volver a subir todo:
+
+- Sube solo los archivos de `app/` (y `index.php`/`.htaccess` si han cambiado) que correspondan a la versión nueva, respetando las rutas. No subas nunca `app/src/config.local.php`, `app/storage/setup.lock`, `app/storage/session_epoch` ni copias de `app/storage/backups/`.
+- Si el cambio incluye textos, sube a la vez `app/src/lang/{ca,es,en}.php` y `app/public/assets/js/i18n.js` (van juntos).
+- Si el cambio incluye el esquema, ejecuta antes/después la migración correspondiente de `app/sql/migrations/` según se indique. Los cambios de PHP/CSS/JS no necesitan migración.
+- Tras subir, fuerza recarga (`Ctrl+F5`) y comprueba la consola del navegador y los `403` de la checklist.
+
+Los cambios de esta última revisión que afectan a producción fueron únicamente: `app/public/assets/favicon.svg` (nuevo), `app/public/assets/js/i18n.js`, `app/public/inicio.html`, `app/public/login.php`, `app/public/index.php`, `app/public/setup.php` y `app/src/lang/{ca,es,en}.php`.
+
 Si actualizas desde una versión anterior al botón de reinicio, asegúrate de que `app/storage/backups/` existe y es escribible, y de que el `.htaccess` raíz incluye la regla `RewriteRule ^app/(?:src|sql|storage)(?:/|$) - [F,L,NC]`.
 
 ### Qué hace el proyecto para funcionar en subdirectorio
@@ -320,3 +331,7 @@ location ~ \.php$ {
 - **El botón de reinicio no aparece en producción**: es lo esperado. El reinicio está desactivado por defecto con `environment=production`; actívalo con `enabled => true` y un `seed_file` propio o `preserve_users => true` como se indica en la sección 2. Si aparece un error `500` de configuración inválida, faltan ambos o se han puesto los dos a la vez.
 - **Tras un reinicio siguen abiertas sesiones antiguas**: comprueba que `app/storage/` sea escribible por PHP para poder rotar `app/storage/session_epoch`; el log registra el aviso si falla la rotación.
 - **Error 403 en todos los `.sql` o en `app/storage`**: es el comportamiento esperado; si necesitas administrar las copias, descárgalas por FTP/SSH o desde el gestor de archivos del hosting, nunca por HTTP. Para restaurar una copia, impórtala con phpMyAdmin o el cliente `mariadb`/`mysql`.
+- **En producción siguen apareciendo las cuentas demo en el login**: comprueba que `app/src/config.local.php` tenga `'environment' => 'production'` (o `MODE=production`). OPcache puede tardar unos segundos en revalidar `config.local.php`; si acabas de cambiarlo, espera y recarga. La tabla demo solo se renderiza cuando el entorno no es `production`.
+- **`setup.php` devuelve 404**: es lo esperado con el token eliminado, con `app/storage/setup.lock` presente o en cuanto existe algún usuario. Si ocurre durante la primera instalación, revisa que el token tenga al menos 16 caracteres, que la BD esté vacía (sin tabla `users` con filas), que no exista `app/storage/setup.lock` y que `app/storage/` sea escribible. Si has perdido el token, añade de nuevo el bloque `setup` en `config.local.php`, instala y vuelve a quitarlo.
+- **No aparece la pestaña Administración**: solo se muestra a cuentas con `users.is_superadmin = 1` y `sprint_role = 'teacher'`. Comprueba la columna y ejecuta `UPDATE users SET is_superadmin = 1 WHERE email = 'tu-correo@dominio.com';` si actualizaste una instalación antigua sin ejecutar la migración. Si no ves la columna `is_superadmin`, aplica `app/sql/migrations/2026-12-25_admin_setup.sql`.
+- **El favicon no se actualiza**: sube `app/public/assets/favicon.svg` y recarga con `Ctrl+F5`; el enlace está en portada, login, panel y setup. El archivo debe responder `200` con `Content-Type: image/svg+xml`.
