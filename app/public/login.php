@@ -18,6 +18,7 @@ if (current_user() !== null) {
 $csrf = csrf_token();
 $rol = isset($_GET['rol']) && is_string($_GET['rol']) ? $_GET['rol'] : '';
 $esDocente = $rol === 'docente';
+$esProduccion = (app_config()['environment'] ?? 'development') === 'production';
 $langQuery = $rol !== '' ? ['rol' => $rol] : [];
 ?>
 <!DOCTYPE html>
@@ -27,6 +28,7 @@ $langQuery = $rol !== '' ? ['rol' => $rol] : [];
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="<?php echo te('meta.login_desc'); ?>">
     <title><?php echo te('meta.login_title', ['app' => t('app.name')]); ?></title>
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
     <link rel="stylesheet" href="assets/css/auth.css">
     <script src="assets/js/i18n.js" defer></script>
     <script src="assets/js/login.js" defer></script>
@@ -51,6 +53,10 @@ $langQuery = $rol !== '' ? ['rol' => $rol] : [];
             <h1><?php echo te('login.heading'); ?></h1>
             <p class="lead"><?php echo te('login.lead'); ?></p>
 
+            <?php if (isset($_GET['installed']) && $_GET['installed'] === '1'): ?>
+            <p class="alert alert-success" role="status"><?php echo te('login.installed'); ?></p>
+            <?php endif; ?>
+
             <noscript>
                 <p class="alert alert-error"><?php echo te('login.noscript'); ?></p>
             </noscript>
@@ -71,7 +77,7 @@ $langQuery = $rol !== '' ? ['rol' => $rol] : [];
                         autocomplete="username"
                         inputmode="email"
                         spellcheck="false"
-                        placeholder="juan.perez@alumno.com"
+                        placeholder="<?php echo e(te('login.email_placeholder')); ?>"
                         aria-describedby="emailHint"
                     >
                     <p class="field-hint" id="emailHint"><?php echo te('login.email_hint'); ?></p>
@@ -99,6 +105,7 @@ $langQuery = $rol !== '' ? ['rol' => $rol] : [];
                 </button>
             </form>
 
+            <?php if (!$esProduccion): ?>
             <details class="demo-accounts"<?php echo $esDocente ? '' : ' open'; ?>>
                 <summary><?php echo te('login.demo_summary'); ?></summary>
                 <div class="accounts-wrap">
@@ -132,6 +139,7 @@ $langQuery = $rol !== '' ? ['rol' => $rol] : [];
                 </div>
                 <p class="field-hint"><?php echo te('login.demo_note'); ?></p>
             </details>
+            <?php endif; ?>
         </main>
 
         <footer class="auth-foot">

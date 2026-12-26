@@ -60,6 +60,13 @@ function app_config(): array
         // producción: para permitirlo hay que activarlo explícitamente y
         // configurar un seed propio o 'preserve_users' => true. En desarrollo
         // se recargan esquema y seed de ejemplo.
+        'setup' => [
+            // Asistente web de primera instalación (app/public/setup.php).
+            // Solo se activa si hay un token de al menos 16 caracteres y la
+            // base de datos aún no tiene usuarios ni el archivo de bloqueo.
+            'token' => trim($env('SETUP_TOKEN', '')),
+            'lock_file' => dirname(__DIR__) . '/storage/setup.lock',
+        ],
         'reset' => [
             'enabled' => !$isProduction,
             'backup_dir' => dirname(__DIR__) . '/storage/backups',

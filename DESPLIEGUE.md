@@ -49,9 +49,11 @@ El seed es idempotente y **solo para desarrollo/demo**. No debe cargarse en un e
 
 | Correo | Contraseña | Rol |
 |---|---|---|
-| `admin@alumno.com` | `admin123` | Docente |
+| `admin@alumno.com` | `admin123` | Docente superadministrador |
 | `juan.perez@alumno.com` | `juan123` | Alumno, modo guiado |
 | `juan.dev@empresa.com` | `devJuanPass` | Alumno, modo guiado |
+
+La tabla de cuentas demo de la pantalla de acceso solo se muestra en desarrollo; con `environment => 'production'` (o `MODE=production`) desaparece.
 
 Comandos útiles:
 
@@ -101,8 +103,7 @@ Objetivo: `https://puntomalgratdemar.com/simuladordiaadiatrabajodeveloper/`
 1. Sube el contenido del proyecto a la carpeta pública del dominio, **dentro de una carpeta `simuladordiaadiatrabajodeveloper/`**. En cdmon la carpeta pública suele llamarse `web/`, así que la ruta queda `web/simuladordiaadiatrabajodeveloper/` (en otros hostings es `public_html/`). Debe existir `.../simuladordiaadiatrabajodeveloper/index.php`. Sube `index.php`, `.htaccess` y la carpeta `app/` completa, incluidos los `.htaccess` ocultos de `app/storage/` y `app/storage/backups/`. No hace falta subir `.git`, `node_modules`, `docker`, `tests`, `tools`, `.github`, `package*.json`, documentación ni el `app/storage/session_epoch` de desarrollo. Si usas un ZIP, bórralo de `web/` después de extraerlo.
 2. Selecciona **PHP 8.5 o 8.6** para ese dominio/subdirectorio.
 3. Crea una base de datos y un usuario MySQL/MariaDB desde el panel.
-4. Importa `app/sql/schema.sql` con phpMyAdmin sobre esa base de datos. No importes `docker/mysql/seed.sql` en producción.
-5. Configura la conexión. Recomendado: crea `app/src/config.local.php` (fuera de Git y bloqueado por `.htaccess`):
+4. Configura la conexión y el token del asistente web en `app/src/config.local.php` (fuera de Git y bloqueado por `.htaccess`). El token solo hace falta durante la primera instalación: elige una cadena aleatoria de **al menos 16 caracteres** y bórrala cuando termines.
 
 ```php
 <?php
@@ -117,10 +118,14 @@ return [
         'user' => 'tu_usuario',
         'pass' => 'tu_contraseña_segura',
     ],
+    'setup' => [
+        // Solo para la primera instalación. Mínimo 16 caracteres. Elimínalo después.
+        'token' => 'una-cadena-aleatoria-larga-y-unica',
+    ],
 ];
 ```
 
-También se pueden usar variables de entorno (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `MODE`, `APP_TIMEZONE`) si el hosting las permite.
+También se pueden usar variables de entorno (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `MODE`, `APP_TIMEZONE`, `SETUP_TOKEN`) si el hosting las permite.
 
 Configuración del reinicio de base de datos. En producción (`'environment' => 'production'` o `MODE=production`) está **desactivado por defecto**: `reset.enabled => false`, `reset.seed_file => false`, `reset.preserve_users => false` y `reset.allowed_views => []`. El botón no se muestra y la API devuelve `403`. Si quieres habilitarlo, elige **una** de estas dos modalidades en `app/src/config.local.php`:
 
@@ -183,31 +188,57 @@ Antes de usar el botón en hosting compartido:
 - Si tras el reinicio tu cuenta de docente no existe en el estado inicial (modalidad B con otro seed), la aplicación cerrará tu sesión; vuelve a entrar con una cuenta presente en el esquema/seed restaurado.
 - Conserva copias externas según la política del centro; la copia previa del botón no sustituye a las copias de seguridad del hosting.
 
-6. Comprueba que el hosting tenga `AllowOverride All` (o al menos `FileInfo Options=Indexes,MultiViews` para `.htaccess`). Si no lo permite, aplica las reglas equivalentes en Nginx/LiteSpeed (ver abajo).
-7. Crea las cuentas reales del aula y un sprint activo. Los scripts web `install.php` e `init_users.php` están desactivados y bloqueados; no sirven para dar de alta usuarios. Desde el proyecto local, genera el hash de la contraseña con `docker compose exec web php -r "echo password_hash('TU_CONTRASEÑA', PASSWORD_DEFAULT), PHP_EOL;"` (o con PHP local) y ejecuta en phpMyAdmin:
+5. Comprueba que el hosting tenga `AllowOverride All` (o al menos `FileInfo Options=Indexes,MultiViews` para `.htaccess`). Si no lo permite, aplica las reglas equivalentes en Nginx/LiteSpeed (ver abajo).
+6. Instala la aplicación. Elige **una** de estas dos vías:
 
-   ```sql
-   INSERT INTO users (name, email, password_hash, sprint_role, learning_mode, daily_step)
-   VALUES ('Docente', 'tu-correo@dominio.com', '$2y$10$...', 'teacher', 'free', 'daily');
+   **A. Asistente web (recomendado, sin phpMyAdmin ni SQL a mano).** La base de datos puede estar vacía; el asistente crea el esquema, tu cuenta docente **superadministradora** y un sprint activo. Abre:
 
-   INSERT INTO sprints (name, goal, starts_on, ends_on, status)
-   VALUES ('Sprint 01', 'Objetivo del aula', DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), 'active');
+   `https://puntomalgratdemar.com/simuladordiaadiatrabajodeveloper/app/public/setup.php`
+
+   Introduce el token de `config.local.php`, tus datos de docente y los del primer sprint. Al enviar el formulario verás la pantalla de acceso con el aviso de instalación completada. El asistente:
+
+   - Crea las tablas de `app/sql/schema.sql` y la cuenta docente con `is_superadmin = 1` y rol `teacher`.
+   - Crea el sprint inicial en estado `active`.
+   - Escribe el bloqueo `app/storage/setup.lock` y rota la época de sesiones; la instalación queda registrada en el log.
+   - Deja de estar disponible para siempre en cuanto existe algún usuario, aunque el archivo de bloqueo no se pueda escribir.
+   - Aplica un límite de intentos fallidos de token (8 cada 15 minutos por sesión) y comprueba que la contraseña tenga al menos 10 caracteres y que las fechas del sprint sean coherentes.
+
+   Requisitos: `app/storage/` debe ser escribible por PHP (para `setup.lock` y `session_epoch`). Cuando termines, **elimina el bloque `setup` de `config.local.php`** (o `SETUP_TOKEN`) y comprueba que `.../app/public/setup.php` devuelve `404`. Sin token configurado el asistente tampoco muestra el formulario.
+
+   **B. SQL de instalación para phpMyAdmin.** Si no puedes usar el asistente, genera desde el proyecto local un `.sql` completo (esquema + sprint activo + docente superadministrador con hash real):
+
+   ```powershell
+   docker compose exec web php tools/make-install-sql.php `
+     --name="Tu Nombre" --email="tu-correo@dominio.com" --password="contraseña-larga" `
+     --sprint="Sprint 01" --goal="Objetivo del aula" `
+     --start=2026-09-01 --end=2026-09-15 --output=cdmon-install.sql
    ```
 
-   Copia el hash completo que empieza por `$2y$`. Para el alumnado repite el `INSERT INTO users` con `sprint_role` `product_owner`, `tech_lead`, `frontend`, `backend` o `qa` y `learning_mode` `guided` o `free`. No hay auto-registro ni recuperación de contraseña por correo.
-8. Entra en `https://puntomalgratdemar.com/simuladordiaadiatrabajodeveloper/` y verifica el login.
+   El archivo `*-install.sql` está ignorado por Git porque contiene el hash de la contraseña. Impórtalo en phpMyAdmin sobre la base de datos y **bórralo** después (también del equipo si quieres). Si ya importaste `app/sql/schema.sql` a mano, no pasa nada: las tablas usan `CREATE TABLE IF NOT EXISTS`. No uses `docker/mysql/seed.sql` en producción.
+
+7. Entra en `https://puntomalgratdemar.com/simuladordiaadiatrabajodeveloper/` con la cuenta creada y verifica el login. Esa cuenta verá la pestaña **Administración** en el panel.
+
+### Panel de Administración (solo superadministrador)
+
+Las cuentas con `users.is_superadmin = 1` tienen una vista **Administración** (pestaña solo visible para ellas; la API responde `403` al resto, aunque conozcan el endpoint) desde la que se hace todo sin tocar SQL:
+
+- **Cuentas**: crear docentes o alumnado, cambiar nombre, rol de sprint, modo guiado/libre, marcar o quitar superadministrador, restablecer la contraseña y eliminar cuentas con confirmación en dos pasos. Al restablecer una contraseña se incrementa `session_version` y se cierran las sesiones abiertas de esa cuenta. No se puede degradar ni eliminar la propia cuenta de superadministrador, ni dejar el sistema sin ningún superadministrador, ni marcar como superadministrador a un rol que no sea `teacher`.
+- **Sprints**: crear sprints planificados o activos y activar uno existente. Solo puede haber un sprint activo; al activar otro, el anterior pasa a `closed`. Las fechas deben ser coherentes (`starts_on <= ends_on`).
+- **Baja de cuentas**: al eliminar un usuario se borran en cascada sus datos asociados según el esquema (tickets asignados quedan sin asignar, standups/mensajes/commits propios se eliminan). Si prefieres conservar su histórico, cambia su contraseña en lugar de eliminarlo.
+
+Para convertir en superadministrador una cuenta docente ya existente (por ejemplo, tras una actualización) ejecuta una vez en phpMyAdmin: `UPDATE users SET is_superadmin = 1 WHERE email = 'tu-correo@dominio.com';`. Solo las cuentas con `sprint_role = 'teacher'` deberían tener ese flag. No hay auto-registro ni recuperación de contraseña por correo: las cuentas y los olvidos de contraseña se gestionan desde este panel.
 
 ### Actualizar una instalación existente
 
-`app/sql/schema.sql` usa `CREATE TABLE IF NOT EXISTS`, por lo que no añade columnas nuevas a tablas que ya existen. Si actualizas una instalación anterior a la incorporación del asistente, ejecuta una vez en phpMyAdmin:
+`app/sql/schema.sql` usa `CREATE TABLE IF NOT EXISTS`, por lo que no añade columnas nuevas a tablas que ya existen. Si actualizas una instalación creada antes del panel de Administración, ejecuta una vez en phpMyAdmin el contenido de `app/sql/migrations/2026-12-25_admin_setup.sql`:
 
 ```sql
 ALTER TABLE users
-    ADD COLUMN assistant_enabled TINYINT(1) NOT NULL DEFAULT 1
-    AFTER mode_locked_by_teacher;
+    ADD COLUMN is_superadmin TINYINT(1) NOT NULL DEFAULT 0 AFTER sprint_role,
+    ADD COLUMN session_version INT UNSIGNED NOT NULL DEFAULT 1 AFTER daily_step;
 ```
 
-Las cuentas existentes quedarán con la guía automática activada (`1`). Si la columna ya existe, MariaDB devolverá un aviso de columna duplicada y no hay que hacer nada más. En Docker no hace falta: `docker compose down -v && docker compose up -d` recrea la base de datos desde el esquema actual.
+Después marca tu cuenta docente de confianza como superadministradora (`UPDATE users SET is_superadmin = 1 WHERE email = 'tu-correo@dominio.com';`). Si las columnas ya existen, MariaDB devolverá un aviso de columna duplicada y no hay que hacer nada más. Las instalaciones muy antiguas pueden necesitar además `assistant_enabled` (`ADD COLUMN assistant_enabled TINYINT(1) NOT NULL DEFAULT 1 AFTER mode_locked_by_teacher;`); el esquema actual ya la incluye. En Docker no hace falta migrar: `docker compose down -v && docker compose up -d` recrea la base de datos desde el esquema actual.
 
 Si actualizas desde una versión anterior al botón de reinicio, asegúrate de que `app/storage/backups/` existe y es escribible, y de que el `.htaccess` raíz incluye la regla `RewriteRule ^app/(?:src|sql|storage)(?:/|$) - [F,L,NC]`.
 
@@ -263,12 +294,14 @@ location ~ \.php$ {
 - [ ] Credenciales de BD únicas y robustas; `config.local.php` o `.env` fuera de Git y con permisos restringidos.
 - [ ] HTTPS activo y HSTS recibido (`Strict-Transport-Security`).
 - [ ] `display_errors` desactivado y `log_errors` activado (incluido en `docker/php/custom.ini`).
-- [ ] `docker/mysql/seed.sql` **no** importado; cuentas demo eliminadas o con contraseñas nuevas.
-- [ ] `app/sql/schema.sql` importado y las tablas existen.
+- [ ] `docker/mysql/seed.sql` **no** importado; cuentas demo eliminadas o con contraseñas nuevas. La pantalla de acceso en producción no debe mostrar la tabla de cuentas demo (se oculta automáticamente con `environment => 'production'`).
+- [ ] Esquema creado por el asistente web o `app/sql/schema.sql` importado, y las tablas existen.
+- [ ] Si se usó el asistente web: `setup.php` devuelve `404`, el bloque `setup`/`SETUP_TOKEN` ya no está en la configuración y no queda ningún formulario de instalación accesible. En `users` hay al menos un docente con `is_superadmin = 1` y ninguna cuenta de alumnado lo tiene.
+- [ ] Panel de Administración: solo visible y accesible para superadministradores; una cuenta docente normal no ve la pestaña y la API le responde `403`; se comprueba crear/editar una cuenta, restablecer una contraseña (revoca la sesión antigua) y activar un sprint (queda un único activo).
 - [ ] `app/storage/backups/` existe, es escribible por PHP y no se puede descargar por web (`403`); política de copias y retención decidida. `app/storage/` permite escribir `session_epoch` para invalidar sesiones tras un reinicio.
 - [ ] `reset.enabled` es `false` (por defecto en producción) o, si se ha habilitado a propósito, existe un `seed_file` propio o `preserve_users => true` (nunca ambos y nunca el seed demo).
 - [ ] `install.php`, `init_users.php`, `tools/` y `tests/` bloqueados (`.htaccess` o regla del servidor).
-- [ ] Comprobar respuestas: `/app/src/config.php` → 403, `/app/storage/backups/` → 403, `/app/storage/session_epoch` → 403, `/docker-compose.yml` → 403, `/package.json` → 403, `/tools/check.mjs` → 403, `/tests/e2e/e2e.mjs` → 403, `/MANUAL_DE_USO.md` → 403, `/app/public/inicio.html` → 403, `/` → 200.
+- [ ] Comprobar respuestas: `/app/src/config.php` → 403, `/app/storage/backups/` → 403, `/app/storage/session_epoch` → 403, `/app/public/setup.php` → 404 (tras instalar y quitar el token), `/docker-compose.yml` → 403, `/package.json` → 403, `/tools/check.mjs` → 403, `/tests/e2e/e2e.mjs` → 403, `/MANUAL_DE_USO.md` → 403, `/app/public/inicio.html` → 403, `/` → 200, `/app/public/assets/favicon.svg` → 200 (sin 404 de favicon en consola).
 - [ ] Comprobar el botón de reinicio solo con un usuario docente de pruebas: sin casilla no envía, `Cancelar`/`Esc` no cambia nada, sin confirmación en API responde `422`, un usuario alumno no ve el botón y la API le responde `403`. Si el reinicio está desactivado, el botón no aparece y la API responde `403`. Si está habilitado, con confirmación crea un `.sql` en `app/storage/backups/`, deja la BD en el estado configurado (seed o `preserve_users`), rota el token CSRF, invalida la sesión de otro usuario y conserva la del docente; comprueba también que las tablas ajenas a la app no se han tocado y que la copia se puede restaurar.
 - [ ] Revisar el log de PHP tras una prueba de reinicio: debe figurar la auditoría con actor, copia, tablas y sesiones invalidadas.
 - [ ] Si se despliega con CI, ejecutar `npm test` o el workflow `.github/workflows/ci.yml` (PHP 8.5, Node 22, Docker y Chrome) antes de publicar.

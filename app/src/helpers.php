@@ -55,6 +55,7 @@ function normalize_user(array $user): array
         'sprint_role' => in_array($user['sprint_role'] ?? '', valid_roles(), true)
             ? (string) $user['sprint_role']
             : 'frontend',
+        'is_superadmin' => ((int) ($user['is_superadmin'] ?? 0)) === 1 ? 1 : 0,
         'learning_mode' => in_array($user['learning_mode'] ?? '', ['guided', 'free'], true)
             ? (string) $user['learning_mode']
             : 'guided',
@@ -63,6 +64,7 @@ function normalize_user(array $user): array
         'daily_step' => in_array($user['daily_step'] ?? '', valid_daily_steps(), true)
             ? (string) $user['daily_step']
             : 'daily',
+        'session_version' => max(1, (int) ($user['session_version'] ?? 1)),
         'created_at' => $user['created_at'] ?? null,
     ];
 }
@@ -167,6 +169,70 @@ function require_positive_int(mixed $value, string $label): int
 }
 
 /**
+ * Valida un correo electrónico y lo normaliza a minúsculas.
+ *
+ * @throws InvalidArgumentException si no es un correo válido.
+ */
+function require_email(mixed $value, string $label): string
+{
+    if (!is_string($value) || trim($value) === '') {
+        throw new InvalidArgumentException(t('validation.required', ['field' => $label]));
+    }
+    $email = strtolower(trim($value));
+    if (strlen($email) > 160 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+        throw new InvalidArgumentException(t('validation.email', ['field' => $label]));
+    }
+    return $email;
+}
+
+/**
+ * Valida una contraseña nueva (sin recortar espacios) con longitud mínima.
+ *
+ * @throws InvalidArgumentException si no cumple la política.
+ */
+function require_new_password(mixed $value, string $label, int $minBytes = 10, int $maxBytes = 200): string
+{
+    if (!is_string($value) || $value === '') {
+        throw new InvalidArgumentException(t('validation.required', ['field' => $label]));
+    }
+    if (!preg_match('//u', $value)) {
+        throw new InvalidArgumentException(t('validation.encoding', ['field' => $label]));
+    }
+    $length = strlen($value);
+    if ($length < $minBytes) {
+        throw new InvalidArgumentException(t('validation.password_short', ['field' => $label, 'min' => $minBytes]));
+    }
+    if ($length > $maxBytes) {
+        throw new InvalidArgumentException(t('validation.too_long', ['field' => $label, 'max' => $maxBytes]));
+    }
+    if (trim($value) === '') {
+        throw new InvalidArgumentException(t('validation.password_blank', ['field' => $label]));
+    }
+    if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $value) === 1) {
+        throw new InvalidArgumentException(t('validation.forbidden_chars', ['field' => $label]));
+    }
+    return $value;
+}
+
+/**
+ * Valida una fecha ISO YYYY-MM-DD.
+ *
+ * @throws InvalidArgumentException si el formato o la fecha no son válidos.
+ */
+function require_iso_date(mixed $value, string $label): string
+{
+    if (!is_string($value) || trim($value) === '') {
+        throw new InvalidArgumentException(t('validation.required', ['field' => $label]));
+    }
+    $date = trim($value);
+    $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+    if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
+        throw new InvalidArgumentException(t('validation.date_format', ['field' => $label]));
+    }
+    return $date;
+}
+
+/**
  * Patrón de rama exigido por el modo guiado: feat/T-204-descripcion
  */
 function validate_branch_name(mixed $value): string
@@ -210,7 +276,7 @@ function update_learning_mode(PDO $pdo, array $actor, int $targetId, string $mod
     }
 
     $stmt = $pdo->prepare(
-        'SELECT id, name, email, sprint_role, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, created_at
+        'SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, session_version, created_at
          FROM users WHERE id = :id LIMIT 1'
     );
     $stmt->execute([':id' => $targetId]);
@@ -267,18 +333,9 @@ function can_manage_ticket(array $actor, array $ticket): bool
     return (int) $ticket['assignee_id'] === (int) $actor['id'];
 }
 
-/** Tick de sprint activo y día de jornada calculado. */
-function current_sprint(PDO $pdo): ?array
+/** Normaliza un sprint y calcula el día de jornada si está vigente. */
+function normalize_sprint(array $sprint): array
 {
-    $stmt = $pdo->query(
-        "SELECT id, name, goal, starts_on, ends_on, status
-         FROM sprints WHERE status = 'active' ORDER BY id DESC LIMIT 1"
-    );
-    $sprint = $stmt->fetch();
-    if ($sprint === false) {
-        return null;
-    }
-
     $today = new DateTimeImmutable('today');
     $start = new DateTimeImmutable((string) $sprint['starts_on']);
     $end = new DateTimeImmutable((string) $sprint['ends_on']);
@@ -296,6 +353,30 @@ function current_sprint(PDO $pdo): ?array
         'status' => (string) $sprint['status'],
         'day' => $day,
     ];
+}
+
+/** Sprint activo y día de jornada calculado. */
+function current_sprint(PDO $pdo): ?array
+{
+    $stmt = $pdo->query(
+        "SELECT id, name, goal, starts_on, ends_on, status
+         FROM sprints WHERE status = 'active' ORDER BY id DESC LIMIT 1"
+    );
+    $sprint = $stmt->fetch();
+    if ($sprint === false) {
+        return null;
+    }
+
+    return normalize_sprint($sprint);
+}
+
+/** Lista completa de sprints, del más reciente al más antiguo. */
+function all_sprints(PDO $pdo): array
+{
+    $rows = $pdo->query(
+        'SELECT id, name, goal, starts_on, ends_on, status FROM sprints ORDER BY id DESC'
+    )->fetchAll();
+    return array_map('normalize_sprint', $rows);
 }
 
 /** Registra un evento interno sin datos sensibles. */

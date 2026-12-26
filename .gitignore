@@ -2,6 +2,10 @@
 .env
 app/src/config.local.php
 
+# SQL de instalación generado con tools/make-install-sql.php
+cdmon-install.sql
+*-install.sql
+
 # Dependencias y artefactos
 node_modules/
 *.log

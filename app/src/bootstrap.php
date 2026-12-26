@@ -292,7 +292,7 @@ function current_user(): ?array
 
     try {
         $stmt = db()->prepare(
-            'SELECT id, name, email, sprint_role, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, created_at
+            'SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, session_version, created_at
              FROM users WHERE id = :id LIMIT 1'
         );
         $stmt->execute([':id' => (int) $_SESSION['user_id']]);
@@ -306,6 +306,16 @@ function current_user(): ?array
         end_app_session();
         return null;
     }
+
+    // Si un superadministrador restablece la contraseña, las sesiones
+    // abiertas de esa cuenta dejan de ser válidas.
+    $currentVersion = max(1, (int) ($row['session_version'] ?? 1));
+    $sessionVersion = max(1, (int) ($_SESSION['session_version'] ?? 1));
+    if ($currentVersion !== $sessionVersion) {
+        end_app_session();
+        return null;
+    }
+    $_SESSION['session_version'] = $currentVersion;
 
     $_SESSION['last_activity'] = time();
     return normalize_user($row);

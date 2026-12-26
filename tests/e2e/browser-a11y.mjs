@@ -98,6 +98,20 @@ async function login(email, password) {
 }
 
 async function audit(label) {
+  // Las animaciones/transiciones de la portada pueden dejar opacidades
+  // intermedias que falsean el contraste; esperamos a que terminen.
+  await evaluate(`(async () => {
+    const deadline = Date.now() + 2000;
+    while (Date.now() < deadline) {
+      const busy = document.getAnimations().some(a => {
+        const timing = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
+        return a.playState === 'running' && timing && timing.iterations !== Infinity;
+      });
+      if (!busy) return true;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    return true;
+  })()`);
   const result = await evaluate(`(async () => {
     if (!window.axe) throw new Error('axe-core no cargado');
     const r = await window.axe.run(document, {
@@ -125,6 +139,7 @@ async function test(name, fn) {
 
 try {
   await connect();
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await send('Network.setCookie', { name: 'simulador_lang', value: 'es', url: ORIGIN + '/', path: '/' });
 
   await test('Portada en catalán (por defecto) sin violaciones WCAG A/AA', async () => {
@@ -171,6 +186,34 @@ try {
     await audit('diálogo modal de reinicio');
     await evaluate(`document.getElementById('resetCancel').click()`);
     await waitFor(`document.getElementById('resetDialog').hidden === true`, 'cerrar diálogo');
+  });
+
+  await test('Panel de administración del superadmin: alta de cuenta, reflow y axe sin violaciones', async () => {
+    await navigate(APP + '/index.php#admin');
+    await waitFor(`document.getElementById('view-admin') && document.getElementById('view-admin').hidden === false`, 'vista Administración');
+    await waitFor(`document.querySelectorAll('#adminUsers .admin-user-form').length >= 3`, 'cuentas en Administración');
+    const guideOpen = await evaluate(`document.getElementById('guideCard').hidden === false`);
+    if (guideOpen) {
+      await evaluate(`document.getElementById('guideClose').click()`);
+      await waitFor(`document.getElementById('guideCard').hidden === true`, 'cerrar guía en Administración');
+    }
+
+    const email = `a11y-${Date.now()}@alumno.com`;
+    await evaluate(`(() => {
+      document.getElementById('adminCreateName').value = 'Cuenta Accesible';
+      document.getElementById('adminCreateEmail').value = ${JSON.stringify(email)};
+      document.getElementById('adminCreatePassword').value = 'cuenta-clave-123';
+      document.getElementById('adminCreatePasswordConfirm').value = 'cuenta-clave-123';
+      document.getElementById('adminCreateUserSubmit').click();
+      return true;
+    })()`);
+    await waitFor(`document.getElementById('adminUsers').textContent.includes(${JSON.stringify(email)})`, 'cuenta creada visible en la lista');
+    await audit('panel de administración');
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 1, mobile: true });
+    const reflow = await evaluate(`({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })`);
+    assert.ok(reflow.sw <= 320, 'reflow 320px en administración: ' + JSON.stringify(reflow));
+    await send('Emulation.clearDeviceMetricsOverride');
   });
 
   await test('Sin excepciones JS durante las auditorías', async () => {

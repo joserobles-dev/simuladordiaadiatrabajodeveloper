@@ -45,7 +45,7 @@
         }
     };
 
-    var VIEWS = ['resumen', 'tablero', 'standup', 'commits', 'chat', 'equipo', 'cierre'];
+    var VIEWS = ['resumen', 'tablero', 'standup', 'commits', 'chat', 'equipo', 'cierre', 'admin'];
     var VIEW_TITLES = {
         resumen: 'nav.resumen',
         tablero: 'nav.tablero',
@@ -53,7 +53,8 @@
         commits: 'nav.commits',
         chat: 'nav.chat',
         equipo: 'nav.equipo',
-        cierre: 'nav.cierre'
+        cierre: 'nav.cierre',
+        admin: 'nav.admin'
     };
     var ROLE_LABELS = {
         teacher: 'role.teacher',
@@ -312,6 +313,9 @@
 
     function activateView(view, moveFocus) {
         if (VIEWS.indexOf(view) === -1) view = 'resumen';
+        if (view === 'admin' && state.data && !(state.data.user && Number(state.data.user.is_superadmin) === 1)) {
+            view = 'resumen';
+        }
         state.view = view;
 
         document.querySelectorAll('main .view').forEach(function (section) {
@@ -390,6 +394,7 @@
         renderOwnMode();
         renderTeam();
         renderCloseDay();
+        renderAdmin();
         renderGuideAutoState();
         refreshTrainingHighlight();
     }
@@ -990,6 +995,194 @@
         } else {
             hint.textContent = tr('cierre.hint_free');
         }
+    }
+
+    /* ---------- Administracio (superadmin) ---------- */
+
+    function renderAdmin() {
+        var usersRoot = byId('adminUsers');
+        var sprintsRoot = byId('adminSprints');
+        if (!usersRoot || !sprintsRoot) return;
+        clear(usersRoot);
+        clear(sprintsRoot);
+
+        var data = state.data;
+        var admin = data && data.admin && typeof data.admin === 'object'
+            ? data.admin
+            : { users: [], sprints: [] };
+        var users = Array.isArray(admin.users) ? admin.users : [];
+        var sprints = Array.isArray(admin.sprints) ? admin.sprints : [];
+
+        if (users.length === 0) {
+            usersRoot.append(emptyMessage(tr('admin.no_users')));
+        } else {
+            users.forEach(function (member) {
+                usersRoot.append(renderAdminUser(member, data.user));
+            });
+        }
+
+        if (sprints.length === 0) {
+            sprintsRoot.append(emptyMessage(tr('admin.no_sprints')));
+        } else {
+            sprints.forEach(function (sprint) {
+                sprintsRoot.append(renderAdminSprint(sprint));
+            });
+        }
+    }
+
+    function renderAdminUser(member, currentUser) {
+        var isSelf = Number(member.id) === Number(currentUser.id);
+        var prefix = 'admin-user-' + member.id + '-';
+        var nameId = prefix + 'name';
+        var roleId = prefix + 'role';
+        var modeId = prefix + 'mode';
+        var superId = prefix + 'super';
+        var passId = prefix + 'password';
+        var passConfirmId = prefix + 'password-confirm';
+
+        var nameInput = el('input', {
+            type: 'text', id: nameId, name: 'name', required: true,
+            minlength: '2', maxlength: '100', autocomplete: 'off'
+        });
+        nameInput.value = member.name || '';
+
+        var roleSelect = el('select', { id: roleId, name: 'sprint_role' },
+            el('option', { value: 'teacher' }, roleLabel('teacher')),
+            el('option', { value: 'product_owner' }, roleLabel('product_owner')),
+            el('option', { value: 'tech_lead' }, roleLabel('tech_lead')),
+            el('option', { value: 'frontend' }, roleLabel('frontend')),
+            el('option', { value: 'backend' }, roleLabel('backend')),
+            el('option', { value: 'qa' }, roleLabel('qa'))
+        );
+        roleSelect.value = member.sprint_role;
+        if (isSelf) roleSelect.disabled = true;
+
+        var modeSelect = el('select', { id: modeId, name: 'learning_mode' },
+            el('option', { value: 'guided' }, tr('mode.guided_short')),
+            el('option', { value: 'free' }, tr('mode.free_short'))
+        );
+        modeSelect.value = member.learning_mode === 'free' ? 'free' : 'guided';
+
+        var superInput = el('input', { type: 'checkbox', id: superId, name: 'is_superadmin' });
+        superInput.checked = Number(member.is_superadmin) === 1;
+        if (isSelf) superInput.disabled = true;
+
+        var syncSuper = function () {
+            if (isSelf) {
+                superInput.checked = Number(member.is_superadmin) === 1;
+                superInput.disabled = true;
+                return;
+            }
+            if (roleSelect.value !== 'teacher') {
+                superInput.checked = false;
+                superInput.disabled = true;
+            } else {
+                superInput.disabled = false;
+            }
+        };
+        roleSelect.addEventListener('change', syncSuper);
+        syncSuper();
+
+        var passInput = el('input', {
+            type: 'password', id: passId, name: 'new_password',
+            minlength: '10', maxlength: '200', autocomplete: 'new-password'
+        });
+        var passConfirmInput = el('input', {
+            type: 'password', id: passConfirmId, name: 'new_password_confirm',
+            minlength: '10', maxlength: '200', autocomplete: 'new-password'
+        });
+
+        var actions = el('div', { class: 'admin-form-actions field-wide' },
+            el('button', { type: 'submit', class: 'btn btn-primary btn-small' }, tr('admin.save_member')),
+            isSelf ? null : el('button', {
+                type: 'button',
+                class: 'btn btn-small btn-danger-outline admin-delete-user',
+                'data-user-id': member.id,
+                'data-user-name': member.name || ''
+            }, tr('admin.delete_user'))
+        );
+
+        var form = el('form', {
+            class: 'admin-user-form form-grid',
+            'data-user-id': member.id,
+            'aria-label': tr('admin.member_edit_title', { name: member.name || '' })
+        },
+            el('div', { class: 'field' },
+                el('label', { for: nameId }, tr('admin.name')),
+                nameInput
+            ),
+            el('div', { class: 'field' },
+                el('label', { for: roleId }, tr('admin.role')),
+                roleSelect
+            ),
+            el('div', { class: 'field' },
+                el('label', { for: modeId }, tr('admin.mode')),
+                modeSelect
+            ),
+            el('div', { class: 'field checkbox-field field-wide admin-check' },
+                superInput,
+                el('label', { for: superId }, tr('admin.is_superadmin'))
+            ),
+            el('div', { class: 'field' },
+                el('label', { for: passId }, tr('admin.new_password')),
+                passInput
+            ),
+            el('div', { class: 'field' },
+                el('label', { for: passConfirmId }, tr('admin.new_password_confirm')),
+                passConfirmInput
+            ),
+            el('p', { class: 'form-hint field-wide' }, tr('admin.reset_password_title')),
+            isSelf ? el('p', { class: 'form-hint field-wide' }, tr('admin.you_superadmin')) : null,
+            actions
+        );
+
+        var head = [
+            el('h4', { class: 'item-title' }, member.name || ''),
+            isSelf ? el('span', { class: 'badge badge-soft' }, tr('common.you')) : null,
+            Number(member.is_superadmin) === 1 ? el('span', { class: 'badge' }, tr('admin.superadmin_badge')) : null,
+            el('span', { class: 'badge badge-soft' }, roleLabel(member.sprint_role)),
+            el('span', { class: 'item-meta' }, member.email || '')
+        ];
+        if (member.created_at) {
+            head.push(el('span', { class: 'item-meta' }, tr('admin.member_created_at', {
+                date: formatDateTime(member.created_at)
+            })));
+        }
+
+        return el('article', { class: 'item admin-item' },
+            el('div', { class: 'item-head' }, head),
+            form
+        );
+    }
+
+    function renderAdminSprint(sprint) {
+        var dayText = (sprint.day !== null && sprint.day !== undefined)
+            ? tr('admin.sprint_day', { day: sprint.day })
+            : tr('admin.sprint_out_of_range');
+        var isActive = sprint.status === 'active';
+        var children = [
+            el('div', { class: 'item-head' },
+                el('h4', { class: 'item-title' }, sprint.name || ''),
+                el('span', { class: 'badge' + (isActive ? '' : ' badge-soft') }, SPRINT_STATUS_LABELS[sprint.status] || sprint.status)
+            ),
+            el('p', { class: 'item-meta' }, tr('admin.sprint_dates', {
+                starts: sprint.starts_on || '-',
+                ends: sprint.ends_on || '-'
+            }) + ' - ' + dayText),
+            el('p', { class: 'item-body' }, tr('admin.sprint_goal_label', {
+                goal: sprint.goal || tr('admin.no_goal')
+            }))
+        ];
+        if (!isActive) {
+            children.push(el('div', { class: 'item-actions' },
+                el('button', {
+                    type: 'button',
+                    class: 'btn btn-primary btn-small admin-activate-sprint',
+                    'data-sprint-id': sprint.id
+                }, tr('admin.activate_sprint'))
+            ));
+        }
+        return el('article', { class: 'item admin-item admin-sprint-item' }, children);
     }
 
     /* ---------- Guia pas a pas ---------- */
@@ -2585,6 +2778,135 @@
         }
     }
 
+    /* ---------- Acciones de administracion ---------- */
+
+    var adminDeleteTimer = null;
+    var adminDeleteArmedId = null;
+
+    function resetAdminDeleteButton(button) {
+        if (!button) return;
+        button.removeAttribute('data-armed');
+        button.textContent = tr('admin.delete_user');
+        button.classList.remove('btn-danger');
+        button.classList.add('btn-danger-outline');
+    }
+
+    function armAdminDelete(button) {
+        var id = Number(button.getAttribute('data-user-id'));
+        if (!id) return;
+        if (adminDeleteArmedId === id && button.getAttribute('data-armed') === 'true') {
+            adminDeleteArmedId = null;
+            window.clearTimeout(adminDeleteTimer);
+            resetAdminDeleteButton(button);
+            runAction(button, async function () {
+                var response = await window.Api.adminDeleteUser(id);
+                showStatus(response.message || tr('api.admin_user_deleted'));
+                await reloadData();
+            });
+            return;
+        }
+        document.querySelectorAll('.admin-delete-user').forEach(resetAdminDeleteButton);
+        adminDeleteArmedId = id;
+        button.setAttribute('data-armed', 'true');
+        button.textContent = tr('admin.delete_confirm');
+        button.classList.remove('btn-danger-outline');
+        button.classList.add('btn-danger');
+        window.clearTimeout(adminDeleteTimer);
+        adminDeleteTimer = window.setTimeout(function () {
+            adminDeleteArmedId = null;
+            resetAdminDeleteButton(button);
+        }, 6000);
+    }
+
+    async function handleAdminCreateUser(event) {
+        event.preventDefault();
+        var form = event.currentTarget;
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+        var button = form.querySelector('button[type="submit"]');
+        await runAction(button, async function () {
+            var fd = new FormData(form);
+            var superInput = form.querySelector('input[name="is_superadmin"]');
+            var response = await window.Api.adminCreateUser({
+                name: String(fd.get('name') || '').trim(),
+                email: String(fd.get('email') || '').trim(),
+                password: String(fd.get('password') || ''),
+                password_confirm: String(fd.get('password_confirm') || ''),
+                sprint_role: String(fd.get('sprint_role') || ''),
+                learning_mode: String(fd.get('learning_mode') || 'guided'),
+                is_superadmin: Boolean(superInput && superInput.checked)
+            });
+            form.reset();
+            var roleSelect = byId('adminCreateRole');
+            if (roleSelect) roleSelect.value = 'frontend';
+            showStatus(response.message || tr('api.admin_user_created'));
+            await reloadData();
+        });
+    }
+
+    async function handleAdminUpdateUser(event, form) {
+        event.preventDefault();
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+        var userId = Number(form.getAttribute('data-user-id'));
+        if (!userId) return;
+        var button = form.querySelector('button[type="submit"]');
+        await runAction(button, async function () {
+            var fd = new FormData(form);
+            var roleSelect = form.querySelector('select[name="sprint_role"]');
+            var modeSelect = form.querySelector('select[name="learning_mode"]');
+            var superInput = form.querySelector('input[name="is_superadmin"]');
+            var response = await window.Api.adminUpdateUser({
+                id: userId,
+                name: String(fd.get('name') || '').trim(),
+                sprint_role: roleSelect ? roleSelect.value : '',
+                learning_mode: modeSelect ? modeSelect.value : 'guided',
+                is_superadmin: Boolean(superInput && superInput.checked),
+                new_password: String(fd.get('new_password') || ''),
+                new_password_confirm: String(fd.get('new_password_confirm') || '')
+            });
+            showStatus(response.message || tr('api.admin_user_updated'));
+            await reloadData();
+        });
+    }
+
+    async function handleAdminCreateSprint(event) {
+        event.preventDefault();
+        var form = event.currentTarget;
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+        var button = form.querySelector('button[type="submit"]');
+        await runAction(button, async function () {
+            var fd = new FormData(form);
+            var response = await window.Api.adminCreateSprint({
+                sprint_name: String(fd.get('sprint_name') || '').trim(),
+                sprint_goal: String(fd.get('sprint_goal') || '').trim() || null,
+                starts_on: String(fd.get('starts_on') || ''),
+                ends_on: String(fd.get('ends_on') || ''),
+                sprint_status: String(fd.get('sprint_status') || 'planned')
+            });
+            form.reset();
+            showStatus(response.message || tr('api.admin_sprint_created'));
+            await reloadData();
+        });
+    }
+
+    async function handleAdminActivateSprint(button) {
+        var id = Number(button.getAttribute('data-sprint-id'));
+        if (!id) return;
+        await runAction(button, async function () {
+            var response = await window.Api.adminActivateSprint(id);
+            showStatus(response.message || tr('api.admin_sprint_activated'));
+            await reloadData();
+        });
+    }
+
     /* ---------- Eventos ---------- */
 
     function bindEvents() {
@@ -2861,6 +3183,41 @@
             });
         }
 
+        var adminCreateUserForm = byId('adminCreateUserForm');
+        if (adminCreateUserForm) adminCreateUserForm.addEventListener('submit', handleAdminCreateUser);
+
+        var adminCreateSprintForm = byId('adminCreateSprintForm');
+        if (adminCreateSprintForm) adminCreateSprintForm.addEventListener('submit', handleAdminCreateSprint);
+
+        var adminUsersRoot = byId('adminUsers');
+        if (adminUsersRoot) {
+            adminUsersRoot.addEventListener('submit', function (event) {
+                var target = event.target;
+                if (target && target.classList && target.classList.contains('admin-user-form')) {
+                    handleAdminUpdateUser(event, target);
+                }
+            });
+            adminUsersRoot.addEventListener('click', function (event) {
+                var target = event.target;
+                var button = target && target.closest ? target.closest('.admin-delete-user') : null;
+                if (button && adminUsersRoot.contains(button)) {
+                    event.preventDefault();
+                    armAdminDelete(button);
+                }
+            });
+        }
+
+        var adminSprintsRoot = byId('adminSprints');
+        if (adminSprintsRoot) {
+            adminSprintsRoot.addEventListener('click', function (event) {
+                var target = event.target;
+                var button = target && target.closest ? target.closest('.admin-activate-sprint') : null;
+                if (button && adminSprintsRoot.contains(button)) {
+                    handleAdminActivateSprint(button);
+                }
+            });
+        }
+
         window.addEventListener('hashchange', function () {
             var view = viewFromHash();
             if (!view) return;
@@ -2879,6 +3236,9 @@
             state.data = await window.Api.bootstrap();
             state.standupPrefilled = false;
             renderData();
+            if (state.view === 'admin' && Number(state.data.user.is_superadmin) !== 1) {
+                activateView('resumen', false);
+            }
             await loadMessages();
             if (guideAutoEnabled()) {
                 openGuide(false);

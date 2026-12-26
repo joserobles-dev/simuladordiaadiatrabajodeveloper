@@ -227,6 +227,11 @@ button, input { font: inherit; }
     font-weight: 600;
 }
 .alert:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+.alert-success {
+    border-color: var(--accent);
+    background: var(--accent-wash);
+    color: var(--accent-strong);
+}
 
 .field { margin-bottom: 1.1rem; min-width: 0; }
 
@@ -377,6 +382,56 @@ code {
     color: var(--neutral);
 }
 .auth-foot p { margin: 0; font-size: .62rem; letter-spacing: .05em; line-height: 1.6; }
+
+/* ---------- Asistente de primera instalación ---------- */
+
+.setup-shell { width: min(100% - var(--gutter) * 2, 46rem); }
+.setup-section-title {
+    margin: 1.5rem 0 .75rem;
+    padding-top: .85rem;
+    border-top: 1px solid var(--rule);
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: 1.25rem;
+    letter-spacing: -.01em;
+}
+.auth-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 0 1rem;
+}
+.setup-shell .field label { text-transform: uppercase; }
+.setup-shell .optional {
+    font-family: var(--font-sans);
+    font-size: .78rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--neutral);
+}
+.auth-card input[type="text"],
+.auth-card input[type="date"] {
+    width: 100%;
+    min-height: 2.9rem;
+    padding: .6rem .7rem;
+    border: 1px solid var(--ink);
+    border-radius: 0;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-size: 1rem;
+}
+.auth-card .alert ul { margin: .35rem 0 0; padding-left: 1.15rem; font-weight: 400; }
+.auth-card .alert-title { margin: 0; }
+.auth-card .alert + form { margin-top: .25rem; }
+.setup-shell .btn { margin-top: .6rem; }
+.field-error { color: var(--danger); font-weight: 600; }
+.auth-card input[aria-invalid="true"] { border-color: var(--danger); }
+.setup-shell .optional { text-transform: none; }
+
+@media (max-width: 480px) {
+    .setup-shell { width: calc(100% - var(--gutter) * 2); }
+}
 
 @media (max-width: 480px) {
     .auth-shell { width: calc(100% - var(--gutter) * 2); }

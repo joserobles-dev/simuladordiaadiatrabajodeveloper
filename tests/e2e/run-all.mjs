@@ -10,11 +10,13 @@ const SUITES = [
   'restore-e2e.mjs',
   'e2e.mjs',
   'i18n-e2e.mjs',
+  'admin-e2e.mjs',
   'browser-e2e.mjs',
   'browser-i18n.mjs',
   'browser-guide.mjs',
   'browser-training.mjs',
-  'browser-a11y.mjs'
+  'browser-a11y.mjs',
+  'setup-e2e.mjs'
 ];
 
 function runScript(script, args = []) {

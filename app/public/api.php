@@ -9,6 +9,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/auth.php';
 require_once __DIR__ . '/../src/reset.php';
+require_once __DIR__ . '/../src/admin.php';
 
 start_app_session();
 init_locale();
@@ -171,7 +172,7 @@ function build_bootstrap_data(PDO $pdo, array $user): array
     $isTeacher = $user['sprint_role'] === 'teacher';
 
     $team = [];
-    foreach ($pdo->query('SELECT id, name, email, sprint_role, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step FROM users ORDER BY id') as $member) {
+    foreach ($pdo->query('SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step FROM users ORDER BY id') as $member) {
         if ($isTeacher) {
             $team[] = normalize_user($member + ['created_at' => null]);
         } else {
@@ -213,6 +214,23 @@ function build_bootstrap_data(PDO $pdo, array $user): array
         $pdo->query(PR_SELECT . ' ORDER BY p.id DESC LIMIT 100')->fetchAll()
     );
 
+    $admin = null;
+    if (((int) ($user['is_superadmin'] ?? 0)) === 1) {
+        $adminUsers = [];
+        $stmt = $pdo->query(
+            'SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher,
+                    assistant_enabled, daily_step, session_version, created_at
+             FROM users ORDER BY id'
+        );
+        foreach ($stmt->fetchAll() as $row) {
+            $adminUsers[] = normalize_user($row);
+        }
+        $admin = [
+            'users' => $adminUsers,
+            'sprints' => all_sprints($pdo),
+        ];
+    }
+
     return [
         'user' => $user,
         'team' => $team,
@@ -223,6 +241,7 @@ function build_bootstrap_data(PDO $pdo, array $user): array
         'commits' => $commits,
         'pull_requests' => $prs,
         'today' => $today,
+        'admin' => $admin,
     ];
 }
 
@@ -731,6 +750,71 @@ try {
                     'created_at' => (string) $m['created_at'],
                 ],
             ], 201);
+
+        case 'admin_create_user':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            require_superadmin($user);
+            $data = read_json_body();
+            $created = admin_create_user_account(db(), $data, (int) $user['id']);
+            json_response([
+                'status' => 'success',
+                'message' => t('api.admin_user_created'),
+                'user' => $created,
+            ], 201);
+
+        case 'admin_update_user':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            require_superadmin($user);
+            $data = read_json_body();
+            $result = admin_update_user_account(db(), $data, (int) $user['id']);
+            $message = $result['password_changed']
+                ? t('api.admin_user_updated_password')
+                : t('api.admin_user_updated');
+            json_response([
+                'status' => 'success',
+                'message' => $message,
+                'user' => $result['user'],
+                'password_changed' => $result['password_changed'],
+            ]);
+
+        case 'admin_delete_user':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            require_superadmin($user);
+            $data = read_json_body();
+            admin_delete_user_account(db(), $data, (int) $user['id']);
+            json_response(['status' => 'success', 'message' => t('api.admin_user_deleted')]);
+
+        case 'admin_create_sprint':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            require_superadmin($user);
+            $data = read_json_body();
+            $sprint = admin_create_sprint(db(), $data, (int) $user['id']);
+            json_response([
+                'status' => 'success',
+                'message' => t('api.admin_sprint_created'),
+                'sprint' => $sprint,
+            ], 201);
+
+        case 'admin_activate_sprint':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            require_superadmin($user);
+            $data = read_json_body();
+            $sprint = admin_activate_sprint(db(), $data, (int) $user['id']);
+            json_response([
+                'status' => 'success',
+                'message' => t('api.admin_sprint_activated'),
+                'sprint' => $sprint,
+            ]);
 
         default:
             json_response(['status' => 'error', 'message' => t('api.action_unsupported')], 404);

@@ -378,6 +378,17 @@ await test('rate limit de login: múltiples fallos -> 429', async () => {
   assert.ok(last.headers.get('retry-after'));
 });
 
+await test('favicon disponible y enlazado en portada y acceso', async () => {
+  const landing = await fetch(BASE + '/');
+  assert.equal(landing.status, 200);
+  assert.ok((await landing.text()).includes('assets/favicon.svg'), 'portada enlaza favicon');
+  const icon = await fetch(APP + '/assets/favicon.svg');
+  assert.equal(icon.status, 200, 'favicon accesible');
+  assert.match(icon.headers.get('content-type') || '', /image\/svg\+xml/i);
+  const login = await fetch(APP + '/login.php');
+  assert.ok((await login.text()).includes('assets/favicon.svg'), 'acceso enlaza favicon');
+});
+
 await test('archivos internos bloqueados por Apache (403)', async () => {
   const paths = [
     '/app/src/bootstrap.php', '/app/src/config.php', '/app/sql/schema.sql', '/docker-compose.yml',

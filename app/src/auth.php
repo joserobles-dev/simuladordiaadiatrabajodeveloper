@@ -10,7 +10,7 @@ require_once __DIR__ . '/bootstrap.php';
 function authenticate_user(PDO $pdo, string $email, string $password): ?array
 {
     $stmt = $pdo->prepare(
-        'SELECT id, name, email, password_hash, sprint_role, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, created_at
+        'SELECT id, name, email, password_hash, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, session_version, created_at
          FROM users WHERE email = :email LIMIT 1'
     );
     $stmt->execute([':email' => $email]);
@@ -42,6 +42,7 @@ function establish_user_session(array $user): void
     $_SESSION['user_id'] = (int) $user['id'];
     $_SESSION['last_activity'] = time();
     $_SESSION['session_epoch'] = current_session_epoch();
+    $_SESSION['session_version'] = (int) ($user['session_version'] ?? 1);
     clear_login_failures();
     rotate_csrf_token();
 }

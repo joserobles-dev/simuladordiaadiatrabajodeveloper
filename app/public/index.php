@@ -17,8 +17,10 @@ if ($user === null) {
 
 $csrf = csrf_token();
 $isTeacher = ($user['sprint_role'] === 'teacher');
+$isSuperadmin = ((int) ($user['is_superadmin'] ?? 0)) === 1;
 $resetConfig = app_config()['reset'] ?? [];
 $resetEnabled = $isTeacher && is_array($resetConfig) && ($resetConfig['enabled'] ?? false) === true;
+$adminToday = new DateTimeImmutable('today');
 $roleKey = 'role.' . $user['sprint_role'];
 $roleLabel = t($roleKey);
 if ($roleLabel === $roleKey) {
@@ -33,6 +35,7 @@ if ($roleLabel === $roleKey) {
     <meta name="csrf-token" content="<?php echo e($csrf); ?>">
     <meta name="description" content="<?php echo te('meta.panel_desc'); ?>">
     <title><?php echo te('meta.panel_title', ['view' => t('nav.resumen'), 'app' => t('app.name')]); ?></title>
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
     <link rel="stylesheet" href="assets/css/app.css">
     <script src="assets/js/i18n.js" defer></script>
     <script src="assets/js/api.js" defer></script>
@@ -74,6 +77,9 @@ if ($roleLabel === $roleKey) {
             <li><a class="nav-link" href="#chat" data-view="chat"><?php echo te('nav.chat'); ?></a></li>
             <li><a class="nav-link" href="#equipo" data-view="equipo"><?php echo te('nav.equipo'); ?></a></li>
             <li><a class="nav-link" href="#cierre" data-view="cierre"><?php echo te('nav.cierre'); ?></a></li>
+            <?php if ($isSuperadmin): ?>
+            <li><a class="nav-link" href="#admin" data-view="admin"><?php echo te('nav.admin'); ?></a></li>
+            <?php endif; ?>
         </ul>
     </nav>
 
@@ -366,6 +372,121 @@ if ($roleLabel === $roleKey) {
                 </div>
             </div>
         </section>
+
+        <?php if ($isSuperadmin): ?>
+        <!-- ===================== ADMINISTRACION (SUPERADMIN) ===================== -->
+        <section class="view" id="view-admin" data-view="admin" aria-labelledby="title-admin" hidden>
+            <div class="view-head">
+                <div>
+                    <p class="eyebrow mono"><?php echo te('view.admin.eyebrow'); ?></p>
+                    <h2 id="title-admin" tabindex="-1"><?php echo te('view.admin.title'); ?></h2>
+                    <p class="view-lead"><?php echo te('view.admin.lead'); ?></p>
+                </div>
+            </div>
+
+            <div class="columns-2 admin-columns">
+                <div class="admin-col">
+                    <section class="panel" aria-labelledby="adminCreateUserTitle">
+                        <h3 id="adminCreateUserTitle"><?php echo te('admin.new_user_title'); ?></h3>
+                        <p class="form-hint"><?php echo te('admin.users_help'); ?></p>
+                        <form id="adminCreateUserForm" class="form-grid" novalidate>
+                            <div class="field">
+                                <label for="adminCreateName"><?php echo te('admin.name'); ?></label>
+                                <input type="text" id="adminCreateName" name="name" required minlength="2" maxlength="100" autocomplete="off">
+                            </div>
+                            <div class="field">
+                                <label for="adminCreateEmail"><?php echo te('admin.email'); ?></label>
+                                <input type="email" id="adminCreateEmail" name="email" required maxlength="160" autocomplete="off" inputmode="email" spellcheck="false">
+                            </div>
+                            <div class="field">
+                                <label for="adminCreatePassword"><?php echo te('admin.password'); ?></label>
+                                <input type="password" id="adminCreatePassword" name="password" required minlength="10" maxlength="200" autocomplete="new-password">
+                            </div>
+                            <div class="field">
+                                <label for="adminCreatePasswordConfirm"><?php echo te('admin.password_confirm'); ?></label>
+                                <input type="password" id="adminCreatePasswordConfirm" name="password_confirm" required minlength="10" maxlength="200" autocomplete="new-password">
+                            </div>
+                            <div class="field">
+                                <label for="adminCreateRole"><?php echo te('admin.role'); ?></label>
+                                <select id="adminCreateRole" name="sprint_role">
+                                    <option value="teacher"><?php echo te('role.teacher'); ?></option>
+                                    <option value="product_owner"><?php echo te('role.product_owner'); ?></option>
+                                    <option value="tech_lead"><?php echo te('role.tech_lead'); ?></option>
+                                    <option value="frontend" selected><?php echo te('role.frontend'); ?></option>
+                                    <option value="backend"><?php echo te('role.backend'); ?></option>
+                                    <option value="qa"><?php echo te('role.qa'); ?></option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="adminCreateMode"><?php echo te('admin.mode'); ?></label>
+                                <select id="adminCreateMode" name="learning_mode">
+                                    <option value="guided" selected><?php echo te('mode.guided_short'); ?></option>
+                                    <option value="free"><?php echo te('mode.free_short'); ?></option>
+                                </select>
+                            </div>
+                            <div class="field checkbox-field field-wide">
+                                <input type="checkbox" id="adminCreateSuperadmin" name="is_superadmin">
+                                <label for="adminCreateSuperadmin"><?php echo te('admin.is_superadmin'); ?></label>
+                            </div>
+                            <div class="form-actions field-wide">
+                                <button type="submit" class="btn btn-primary btn-small" id="adminCreateUserSubmit"><?php echo te('admin.create_user'); ?></button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="panel" aria-labelledby="adminCreateSprintTitle">
+                        <h3 id="adminCreateSprintTitle"><?php echo te('admin.new_sprint_title'); ?></h3>
+                        <p class="form-hint"><?php echo te('admin.sprints_help'); ?></p>
+                        <form id="adminCreateSprintForm" class="form-grid" novalidate>
+                            <div class="field field-wide">
+                                <label for="adminSprintName"><?php echo te('admin.sprint_name'); ?></label>
+                                <input type="text" id="adminSprintName" name="sprint_name" required minlength="2" maxlength="100" autocomplete="off">
+                            </div>
+                            <div class="field field-wide">
+                                <label for="adminSprintGoal"><?php echo te('admin.sprint_goal'); ?> <span class="optional"><?php echo te('common.optional'); ?></span></label>
+                                <input type="text" id="adminSprintGoal" name="sprint_goal" maxlength="2000" autocomplete="off">
+                            </div>
+                            <div class="field">
+                                <label for="adminSprintStart"><?php echo te('admin.starts_on'); ?></label>
+                                <input type="date" id="adminSprintStart" name="starts_on" required value="<?php echo e($adminToday->format('Y-m-d')); ?>">
+                            </div>
+                            <div class="field">
+                                <label for="adminSprintEnd"><?php echo te('admin.ends_on'); ?></label>
+                                <input type="date" id="adminSprintEnd" name="ends_on" required value="<?php echo e($adminToday->modify('+14 days')->format('Y-m-d')); ?>">
+                            </div>
+                            <div class="field field-wide">
+                                <label for="adminSprintStatus"><?php echo te('admin.sprint_status'); ?></label>
+                                <select id="adminSprintStatus" name="sprint_status">
+                                    <option value="planned" selected><?php echo te('sprint_status.planned'); ?></option>
+                                    <option value="active"><?php echo te('sprint_status.active'); ?></option>
+                                    <option value="closed"><?php echo te('sprint_status.closed'); ?></option>
+                                </select>
+                            </div>
+                            <div class="form-actions field-wide">
+                                <button type="submit" class="btn btn-primary btn-small" id="adminCreateSprintSubmit"><?php echo te('admin.create_sprint'); ?></button>
+                            </div>
+                        </form>
+                    </section>
+                </div>
+
+                <div class="admin-col">
+                    <section class="sub-section" aria-labelledby="adminUsersTitle">
+                        <h3 id="adminUsersTitle"><?php echo te('admin.list_title'); ?></h3>
+                        <div id="adminUsers" class="stack">
+                            <p class="empty"><?php echo te('dash.loading'); ?></p>
+                        </div>
+                    </section>
+
+                    <section class="sub-section" aria-labelledby="adminSprintsTitle">
+                        <h3 id="adminSprintsTitle"><?php echo te('admin.sprint_list_title'); ?></h3>
+                        <div id="adminSprints" class="stack">
+                            <p class="empty"><?php echo te('dash.loading'); ?></p>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </section>
+        <?php endif; ?>
     </main>
 
     <aside class="guide" id="guideCard" role="dialog" aria-modal="false" aria-labelledby="guideTitle" aria-describedby="guideBody" hidden>

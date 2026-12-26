@@ -135,6 +135,21 @@
         sendMessage: function (channel, body) {
             return request('send_message', { method: 'POST', data: { channel: channel, body: body } });
         },
+        adminCreateUser: function (payload) {
+            return request('admin_create_user', { method: 'POST', data: payload });
+        },
+        adminUpdateUser: function (payload) {
+            return request('admin_update_user', { method: 'POST', data: payload });
+        },
+        adminDeleteUser: function (id) {
+            return request('admin_delete_user', { method: 'POST', data: { id: id, confirm: true } });
+        },
+        adminCreateSprint: function (payload) {
+            return request('admin_create_sprint', { method: 'POST', data: payload });
+        },
+        adminActivateSprint: function (id) {
+            return request('admin_activate_sprint', { method: 'POST', data: { id: id } });
+        },
         logout: function () {
             return request('logout', { method: 'POST', data: {} });
         }

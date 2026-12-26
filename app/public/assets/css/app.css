@@ -463,6 +463,7 @@ input[type="text"],
 input[type="email"],
 input[type="password"],
 input[type="number"],
+input[type="date"],
 select,
 textarea {
     width: 100%;
@@ -1242,6 +1243,27 @@ textarea::placeholder {
 }
 .modal-close:hover { background: var(--paper-muted); border-color: var(--ink); }
 .modal-close:disabled { color: var(--neutral); cursor: not-allowed; }
+
+/* ---------- Administración (superadmin) ---------- */
+
+.admin-columns { align-items: start; }
+.admin-col { min-width: 0; }
+.admin-col > .panel:last-child { margin-bottom: 0; }
+.admin-col > .sub-section:first-child { margin-top: 0; }
+.admin-item .item-head .item-meta { flex-basis: 100%; }
+.admin-user-form {
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--rule-soft);
+}
+.admin-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+}
+.admin-check { align-self: start; }
+.admin-sprint-item .item-body { margin-top: .25rem; }
 
 /* ---------- Adaptación responsive ---------- */
 

@@ -39,8 +39,7 @@ El profesorado también dispone del botón **Reiniciar la base de datos** en la 
 1. Sube el proyecto a la carpeta pública del dominio dentro de `simuladordiaadiatrabajodeveloper/`: en cdmon suele ser `web/simuladordiaadiatrabajodeveloper/` y en otros hostings `public_html/simuladordiaadiatrabajodeveloper/`. Debe incluir `index.php`, `.htaccess` y `app/` completa (con sus `.htaccess` ocultos); no subas `.git`, `node_modules`, `docker`, `tests`, `tools` ni documentación.
 2. Selecciona PHP **8.5 o 8.6** para ese dominio/subdirectorio con la extensión `pdo_mysql` activa.
 3. Crea la base de datos y el usuario MySQL/MariaDB en el panel.
-4. Importa `app/sql/schema.sql` desde phpMyAdmin. No importes `docker/mysql/seed.sql` en producción salvo que quieras una demo controlada.
-5. Configura las credenciales con variables de entorno o creando `app/src/config.local.php` en el servidor (no versionado):
+4. Configura la conexión en `app/src/config.local.php` (no versionado) e incluye un token aleatorio de al menos 16 caracteres para el asistente web:
 
 ```php
 <?php
@@ -53,10 +52,15 @@ return [
         'user' => 'tu_usuario',
         'pass' => 'tu_contraseña',
     ],
+    'setup' => [
+        // Solo para la primera instalación; elimínalo después.
+        'token' => 'una-cadena-aleatoria-de-16-o-mas-caracteres',
+    ],
 ];
 ```
 
-6. Crea la primera cuenta docente y un sprint activo en phpMyAdmin (ver el ejemplo SQL en [`DESPLIEGUE.md`](DESPLIEGUE.md); el hash se genera con `password_hash`).
+5. Abre `https://tu-dominio/simuladordiaadiatrabajodeveloper/app/public/setup.php` e introduce el token, tu cuenta docente y el primer sprint. El asistente crea el esquema, tu cuenta docente **superadministradora** y el sprint activo, y se bloquea solo al terminar; después elimina el token de `config.local.php` y comprueba que `setup.php` devuelve `404`. Como alternativa sin asistente, `tools/make-install-sql.php` genera un `.sql` completo para importar una sola vez en phpMyAdmin (ver [`DESPLIEGUE.md`](DESPLIEGUE.md)).
+6. Desde la pestaña **Administración** del panel (solo para superadministradores) crea las cuentas del aula y los sprints, restablece contraseñas o elimina usuarios sin volver a tocar SQL. En producción la pantalla de acceso oculta las cuentas demo locales.
 7. Activa HTTPS en el panel, entra en `https://tu-dominio/simuladordiaadiatrabajodeveloper/` y comprueba el acceso y los `403` de la lista de [`DESPLIEGUE.md`](DESPLIEGUE.md).
 
 Los pasos detallados, la lista de comprobación de producción y las reglas equivalentes para Nginx están en [`DESPLIEGUE.md`](DESPLIEGUE.md).
@@ -68,7 +72,8 @@ El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_US
 ## Qué incluye
 
 - **Portada editorial** (`app/public/inicio.html`) servida por el `index.php` raíz con CSP por `nonce`, `<base>` dinámico y demostración local-first del motor guiado/libre y de la cola de commits. Totalmente traducida y con selector de idioma.
-- **Acceso** (`app/public/login.php`) con formulario accesible, selector de idioma, cuentas demo plegables solo en entorno local y feedback de errores.
+- **Acceso** (`app/public/login.php`) con formulario accesible, selector de idioma, cuentas demo plegables solo en entorno local (ocultas con `environment => 'production'`) y feedback de errores.
+- **Asistente web de primera instalación y panel de Administración** (`app/public/setup.php`, `app/src/setup.php`, `app/src/admin.php`): `setup.php` solo existe con `setup.token`/`SETUP_TOKEN` (mínimo 16 caracteres), base de datos sin usuarios y sin `app/storage/setup.lock`; con límite de intentos, crea esquema + docente `is_superadmin` + sprint activo, rota la época de sesiones y queda bloqueado para siempre. Después, las cuentas con `is_superadmin = 1` disponen de la vista **Administración** para crear/editar/eliminar usuarios (con confirmación en dos pasos), restablecer contraseñas (revocando sus sesiones vía `session_version`), y crear o activar sprints; la API responde `403` al resto de roles y protege al propio superadministrador y al último que quede. `tools/make-install-sql.php` ofrece un SQL equivalente para phpMyAdmin.
 - **Panel** (`app/public/index.php`) con siete vistas: Resumen, Tablero, Standup diario, Commits y PRs, Chat del equipo, Equipo y modo, y Cierre de jornada.
 - **Asistente paso a paso («Guía»)** (`app/public/index.php`, `app.js`, `app.css`): tarjeta flotante accesible con recorridos distintos para alumnado y profesorado, lenguaje llano y analogías para personas no programadoras, resaltado del elemento explicado, navegación automática entre vistas, atajos de teclado (`Esc`), autoarranque desactivable por cuenta (`users.assistant_enabled` vía `set_assistant`) y botón **Guía** en la cabecera para reabrirlo cuando se quiera. Si el autoarranque está desactivado, aparece además un botón visible **Reactivar guía** al lado de **Guía**; al completar los 9 pasos se ofrece practicar con un caso de ejemplo.
 - **Modo práctica («Práctica»)** (`app/public/assets/js/training-cases.js`, `app.js`): entrenamiento guiado con **200 casos deterministas** sobre el día a día de un programador (crear y mover tickets, asignar, standup, commits, sincronización, Pull Requests, chat, cambio de modo y cierre de jornada). Cada caso indica la pantalla, la tarea y los datos exactos que hay que introducir, valida antes de llamar a la API, corrige los errores sin modificar datos y cuenta como superado el caso que ya estuviera registrado. El progreso se guarda por usuario en `localStorage` (`sim-training-v1:<userId>`) y hay botones para **Siguiente caso**, **Otro caso** y **Empezar de nuevo**.
@@ -100,13 +105,15 @@ El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_US
 │   ├── src/                      # config, db, helpers, bootstrap, auth, i18n, reset (no accesible por web)
 │   │   └── lang/                 # Diccionarios ca.php, es.php, en.php
 │   ├── sql/schema.sql            # Esquema MySQL/MariaDB
+│   │   └── migrations/           # Migraciones para instalaciones existentes
 │   ├── storage/                  # backups/ y session_epoch (bloqueado por .htaccess, ignorado por Git)
 │   └── public/
 │       ├── inicio.html           # Portada (se sirve a través de index.php)
 │       ├── login.php             # Acceso
+│       ├── setup.php             # Asistente web de primera instalación (gateado por token)
 │       ├── index.php             # Panel protegido
 │       ├── api.php               # API JSON
-│       └── assets/               # css/app.css, css/auth.css, js/i18n.js, js/api.js, js/app.js, js/training-cases.js, js/login.js
+│       └── assets/               # css/app.css, css/auth.css, favicon.svg, js/i18n.js, js/api.js, js/app.js, js/training-cases.js, js/login.js
 ├── tools/                        # check.mjs (lint PHP/JS) y validadores i18n, literales e IDs
 ├── tests/e2e/                    # E2E de API, navegador, reset, restauración, i18n y axe-core
 ├── package.json                  # Scripts npm y axe-core (solo desarrollo)
@@ -139,6 +146,7 @@ Resumen de lo aplicado (detalle y checklist en [`SEGURIDAD_Y_ACCESIBILIDAD.md`](
 - Cabeceras `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-*` y HSTS en HTTPS.
 - Rate limit de login por sesión e IP+email, mensajes de error genéricos y `display_errors` desactivado.
 - Scripts legados `install.php` e `init_users.php` desactivados para web (solo ayuda CLI) y bloqueados por `.htaccess`.
+- Asistente de instalación `setup.php` gateado por token de configuración (≥16 caracteres), solo operativo con la BD vacía y sin `setup.lock`; límite de intentos, validación de contraseña/fechas, log de auditoría y bloqueo permanente tras instalar. El panel de Administración exige `is_superadmin = 1` en servidor, con CSRF en todas las mutaciones y protecciones contra auto-degradación y contra dejar el sistema sin superadministrador.
 - WCAG 2.2 AA: skip link, landmarks, jerarquía de encabezados, foco visible, errores con `role="alert"`, estados con `aria-live`, `aria-current`, `lang`/`hreflang` en el selector de idioma, objetivos táctiles de al menos 44 px, `prefers-reduced-motion` y reflow sin scroll horizontal a 320 px.
 - La guía paso a paso es un diálogo no modal (`role="dialog"`, `aria-modal="false"`) con región `aria-live="polite"`, foco inicial en el título solo al abrirla a mano, retorno de foco al botón **Guía** al cerrarla y cierre con `Esc`.
 - El modo práctica reutiliza el mismo patrón de diálogo no modal (`aria-modal="false"`), anuncia los aciertos en una región `role="status"` y los errores en `role="alert"`, enfoca el campo o control que hay que corregir y guarda el progreso sin datos sensibles. Las validaciones de práctica son una ayuda didáctica en cliente: la API sigue validando permisos, CSRF y reglas del modo guiado en servidor.
@@ -157,7 +165,7 @@ npm run test:a11y      # solo auditoría axe-core WCAG 2.2 AA
 npm run i18n:build     # regenera app/public/assets/js/i18n.js desde app/src/lang/*.php
 ```
 
-Los E2E de `tests/e2e/` cubren API, navegador real (Chrome headless por CDP), multidioma, reinicio y endurecimiento del reset, restauración real de una copia SQL y auditoría axe-core de portada, login, paneles, guía, práctica y diálogo de reinicio. El runner `tests/e2e/run-all.mjs` deja la base de datos en seed limpio antes de cada suite y borra las copias generadas durante las pruebas. El workflow `.github/workflows/ci.yml` ejecuta lo mismo en Ubuntu con PHP 8.5, Node 22, Docker y Chrome.
+Los E2E de `tests/e2e/` cubren API, navegador real (Chrome headless por CDP), multidioma, reinicio y endurecimiento del reset, restauración real de una copia SQL, instalación web con token y restauración del seed, panel de Administración del superadmin (permisos, contraseñas, sprints, bajas) y auditoría axe-core de portada, login, paneles, guía, práctica y diálogo de reinicio. El runner `tests/e2e/run-all.mjs` deja la base de datos en seed limpio antes de cada suite y borra las copias generadas durante las pruebas. El workflow `.github/workflows/ci.yml` ejecuta lo mismo en Ubuntu con PHP 8.5, Node 22, Docker y Chrome.
 
 ## Notas de desarrollo
 

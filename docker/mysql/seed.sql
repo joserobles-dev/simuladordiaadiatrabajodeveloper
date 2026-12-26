@@ -10,11 +10,11 @@
 -- puede ejecutarse varias veces sin duplicar cuentas, sprint, tickets ni mensajes.
 
 INSERT IGNORE INTO users
-    (name, email, password_hash, sprint_role, learning_mode, mode_locked_by_teacher, daily_step)
+    (name, email, password_hash, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher, daily_step)
 VALUES
-    ('Admin Docente', 'admin@alumno.com', '$2y$10$mWYvPWrclY5VveMPXOPxaOUaY6wJDj0OLNkACDRwiDD6OJr5UHKki', 'teacher', 'free', 0, 'daily'),
-    ('Juan Pérez', 'juan.perez@alumno.com', '$2y$10$mhw82/v02gT7oxzG/n8dNetTZEtuC8mJTbVm.put2qvi9vDcAIIw2', 'frontend', 'guided', 0, 'daily'),
-    ('DevJuan', 'juan.dev@empresa.com', '$2y$10$lXxffWW5ctOHHlHpIEmAD.eq3RwRqUEz/piRDEeWE2Z2pwh2.tUkO', 'frontend', 'guided', 0, 'daily');
+    ('Admin Docente', 'admin@alumno.com', '$2y$10$mWYvPWrclY5VveMPXOPxaOUaY6wJDj0OLNkACDRwiDD6OJr5UHKki', 'teacher', 1, 'free', 0, 'daily'),
+    ('Juan Pérez', 'juan.perez@alumno.com', '$2y$10$mhw82/v02gT7oxzG/n8dNetTZEtuC8mJTbVm.put2qvi9vDcAIIw2', 'frontend', 0, 'guided', 0, 'daily'),
+    ('DevJuan', 'juan.dev@empresa.com', '$2y$10$lXxffWW5ctOHHlHpIEmAD.eq3RwRqUEz/piRDEeWE2Z2pwh2.tUkO', 'frontend', 0, 'guided', 0, 'daily');
 
 SET @admin_id := (SELECT id FROM users WHERE email = 'admin@alumno.com' ORDER BY id LIMIT 1);
 SET @juan_id := (SELECT id FROM users WHERE email = 'juan.perez@alumno.com' ORDER BY id LIMIT 1);
