@@ -5,6 +5,14 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/i18n.php';
+require_once __DIR__ . '/rate_limit.php';
+require_once __DIR__ . '/mail.php';
+require_once __DIR__ . '/totp.php';
+require_once __DIR__ . '/mfa.php';
+require_once __DIR__ . '/reset.php';
+require_once __DIR__ . '/backup.php';
+require_once __DIR__ . '/onboarding.php';
+require_once __DIR__ . '/webrtc.php';
 
 date_default_timezone_set(app_config()['timezone']);
 ini_set('display_errors', '0');
@@ -168,7 +176,6 @@ function send_security_headers(string $context = 'page'): void
     header('Cross-Origin-Resource-Policy: same-origin');
     header('X-Permitted-Cross-Domain-Policies: none');
     header('X-XSS-Protection: 0');
-    header('Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()');
     header('Cache-Control: no-store, max-age=0');
     header('Pragma: no-cache');
 
@@ -177,11 +184,20 @@ function send_security_headers(string $context = 'page'): void
     }
 
     if ($context === 'api') {
+        header('Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()');
         header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         return;
     }
 
-    // Login y panel: sin inline, sin CDN, sin iframes.
+    if ($context === 'page') {
+        header('Permissions-Policy: accelerometer=(), camera=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), payment=(), usb=()');
+        // Panel: sin inline, sin CDN, sin iframes. media-src blob: para la videollamada WebRTC.
+        header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+        return;
+    }
+
+    header('Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()');
+    // Login y paginas de cuenta: sin inline, sin CDN, sin iframes.
     header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
 }
 
@@ -292,7 +308,7 @@ function current_user(): ?array
 
     try {
         $stmt = db()->prepare(
-            'SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, session_version, created_at
+            'SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, totp_enabled, session_version, created_at
              FROM users WHERE id = :id LIMIT 1'
         );
         $stmt->execute([':id' => (int) $_SESSION['user_id']]);
@@ -372,54 +388,28 @@ function clear_login_failures(): void
 
 /* ---------- Limitación por IP + email (independiente de la cookie) ---------- */
 
-function login_throttle_path(string $email): string
+function login_throttle_key(string $email): string
 {
-    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-    $key = hash('sha256', strtolower(trim($email)) . '|' . $ip);
-    return rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'simulador_login_' . $key . '.json';
-}
-
-/** @return int[] timestamps recientes */
-function login_throttle_recent(string $email): array
-{
-    $file = login_throttle_path($email);
-    $raw = @file_get_contents($file);
-    if (!is_string($raw) || $raw === '') {
-        return [];
-    }
-    $data = json_decode($raw, true);
-    if (!is_array($data)) {
-        return [];
-    }
-    $window = (int) app_config()['security']['login_window_seconds'];
-    $now = time();
-    $recent = [];
-    foreach ($data as $ts) {
-        if (is_int($ts) && ($now - $ts) < $window) {
-            $recent[] = $ts;
-        }
-    }
-    return $recent;
+    return shared_rate_limit_key('login', strtolower(trim($email)) . '|' . request_client_ip());
 }
 
 function login_throttle_is_blocked(string $email): bool
 {
-    $max = (int) app_config()['security']['login_ip_max_attempts'];
-    return count(login_throttle_recent($email)) >= $max;
+    $security = app_config()['security'];
+    return shared_rate_limit_blocked(
+        login_throttle_key($email),
+        (int) $security['login_ip_max_attempts'],
+        (int) $security['login_window_seconds']
+    );
 }
 
 function login_throttle_record(string $email): void
 {
-    $recent = login_throttle_recent($email);
-    $recent[] = time();
-    $file = login_throttle_path($email);
-    @file_put_contents($file, json_encode($recent), LOCK_EX);
+    $security = app_config()['security'];
+    shared_rate_limit_record(login_throttle_key($email), (int) $security['login_window_seconds']);
 }
 
 function login_throttle_clear(string $email): void
 {
-    $file = login_throttle_path($email);
-    if (is_file($file)) {
-        @unlink($file);
-    }
+    shared_rate_limit_clear(login_throttle_key($email));
 }

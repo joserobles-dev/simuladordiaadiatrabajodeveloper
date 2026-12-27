@@ -18,6 +18,23 @@ services:
       DB_NAME: ${DB_NAME:-simudor}
       DB_USER: ${DB_USER:-simulador}
       DB_PASS: ${DB_PASS:-simulador_pass}
+      # En local/demo las suites E2E usan la cuenta seed sin TOTP.
+      # En produccion el valor por defecto es 1 (MFA obligatorio para superadmin).
+      REQUIRE_SUPERADMIN_MFA: ${REQUIRE_SUPERADMIN_MFA:-0}
+      # Correo opcional: por defecto desactivado y enlace manual desde Administracion.
+      APP_URL: ${APP_URL:-}
+      MAIL_ENABLED: ${MAIL_ENABLED:-0}
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-mail}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-tls}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@localhost}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Simulador de Equipo Fullstack}
+      BACKUP_RETENTION_COUNT: ${BACKUP_RETENTION_COUNT:-14}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-90}
+      PASSWORD_RESET_TTL: ${PASSWORD_RESET_TTL:-3600}
     volumes:
       - ./:/var/www/html/simuladordiaadiatrabajodeveloper
     command: ["sh", "-c", "mkdir -p /var/www/html/simuladordiaadiatrabajodeveloper/app/storage/backups && chmod 0777 /var/www/html/simuladordiaadiatrabajodeveloper/app/storage /var/www/html/simuladordiaadiatrabajodeveloper/app/storage/backups && exec apache2-foreground"]

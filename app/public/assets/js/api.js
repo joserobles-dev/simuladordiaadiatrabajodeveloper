@@ -150,6 +150,42 @@
         adminActivateSprint: function (id) {
             return request('admin_activate_sprint', { method: 'POST', data: { id: id } });
         },
+        adminApproveRegistration: function (payload) {
+            return request('admin_approve_registration', { method: 'POST', data: payload });
+        },
+        adminRejectRegistration: function (id) {
+            return request('admin_reject_registration', { method: 'POST', data: { id: id } });
+        },
+        adminCreatePasswordReset: function (id) {
+            return request('admin_create_password_reset', { method: 'POST', data: { id: id } });
+        },
+        adminDeleteBackup: function (name) {
+            return request('admin_delete_backup', { method: 'POST', data: { name: name, confirm: true } });
+        },
+        adminRestoreBackup: function (name) {
+            return request('admin_restore_backup', { method: 'POST', data: { name: name, confirm: true, confirm_name: name } });
+        },
+        mfaSetupStart: function () {
+            return request('mfa_setup_start', { method: 'POST', data: {} });
+        },
+        mfaSetupConfirm: function (code) {
+            return request('mfa_setup_confirm', { method: 'POST', data: { code: code } });
+        },
+        mfaDisable: function (password, code) {
+            return request('mfa_disable', { method: 'POST', data: { password: password, code: code } });
+        },
+        webrtcJoin: function () {
+            return request('webrtc_join', { method: 'POST', data: {} });
+        },
+        webrtcPoll: function (peerId, after) {
+            return request('webrtc_poll', { params: { peer_id: peerId, after: after } }).then(function (res) { return res.data; });
+        },
+        webrtcSignal: function (payload) {
+            return request('webrtc_signal', { method: 'POST', data: payload });
+        },
+        webrtcLeave: function (peerId) {
+            return request('webrtc_leave', { method: 'POST', data: { peer_id: peerId } });
+        },
         logout: function () {
             return request('logout', { method: 'POST', data: {} });
         }

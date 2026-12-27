@@ -46,8 +46,21 @@ function valid_daily_steps(): array
     return ['daily', 'pick_ticket', 'create_branch', 'commit_work', 'open_pr', 'close_day', 'completed'];
 }
 
+function require_superadmin_mfa(): bool
+{
+    $security = app_config()['security'] ?? [];
+    $value = $security['require_superadmin_mfa'] ?? true;
+    if (is_bool($value)) {
+        return $value;
+    }
+    return filter_var($value, FILTER_VALIDATE_BOOL);
+}
+
 function normalize_user(array $user): array
 {
+    $isSuperadmin = ((int) ($user['is_superadmin'] ?? 0)) === 1 ? 1 : 0;
+    $totpEnabled = ((int) ($user['totp_enabled'] ?? 0)) === 1 ? 1 : 0;
+    $superadminNeedsSetup = $isSuperadmin === 1 && require_superadmin_mfa() && $totpEnabled !== 1;
     return [
         'id' => (int) $user['id'],
         'name' => (string) $user['name'],
@@ -55,7 +68,7 @@ function normalize_user(array $user): array
         'sprint_role' => in_array($user['sprint_role'] ?? '', valid_roles(), true)
             ? (string) $user['sprint_role']
             : 'frontend',
-        'is_superadmin' => ((int) ($user['is_superadmin'] ?? 0)) === 1 ? 1 : 0,
+        'is_superadmin' => $isSuperadmin,
         'learning_mode' => in_array($user['learning_mode'] ?? '', ['guided', 'free'], true)
             ? (string) $user['learning_mode']
             : 'guided',
@@ -65,6 +78,9 @@ function normalize_user(array $user): array
             ? (string) $user['daily_step']
             : 'daily',
         'session_version' => max(1, (int) ($user['session_version'] ?? 1)),
+        'totp_enabled' => $totpEnabled,
+        'mfa_required' => $totpEnabled === 1 || $superadminNeedsSetup,
+        'mfa_setup_required' => $superadminNeedsSetup,
         'created_at' => $user['created_at'] ?? null,
     ];
 }
@@ -276,7 +292,7 @@ function update_learning_mode(PDO $pdo, array $actor, int $targetId, string $mod
     }
 
     $stmt = $pdo->prepare(
-        'SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, session_version, created_at
+        'SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, totp_enabled, session_version, created_at
          FROM users WHERE id = :id LIMIT 1'
     );
     $stmt->execute([':id' => $targetId]);

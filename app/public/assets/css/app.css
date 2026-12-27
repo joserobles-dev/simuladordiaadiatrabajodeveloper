@@ -1267,6 +1267,146 @@ textarea::placeholder {
 
 /* ---------- Adaptación responsive ---------- */
 
+/* ---------- MFA, cuenta y estado ---------- */
+
+.alert {
+    margin: .75rem 0;
+    padding: .65rem .8rem;
+    border: 1px solid var(--ink);
+    border-left-width: 4px;
+    background: var(--paper-raised);
+}
+.alert-error { border-color: var(--danger); background: var(--danger-wash); }
+.alert-success { border-color: var(--success); background: var(--success-wash); }
+.alert:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+#mfaStartArea, #mfaRecoveryArea { margin-top: .6rem; }
+#mfaDisableArea {
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--rule-soft);
+}
+.mfa-kv { margin: .75rem 0; }
+.mfa-code {
+    display: inline-block;
+    padding: .35rem .55rem;
+    border: 1px solid var(--rule);
+    background: var(--paper-muted);
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    letter-spacing: .08em;
+    overflow-wrap: anywhere;
+}
+.mfa-uri {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: .82rem;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+.recovery-codes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: .5rem;
+    margin: .75rem 0;
+    padding: 0;
+    list-style: none;
+}
+.recovery-code {
+    padding: .5rem .6rem;
+    border: 1px solid var(--ink);
+    background: var(--paper-raised);
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    letter-spacing: .06em;
+    text-align: center;
+}
+
+/* ---------- Administracion: solicitudes y copias ---------- */
+
+.admin-reset-result { border: 2px solid var(--accent); background: var(--accent-wash); }
+.admin-reset-result:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+.admin-request-form,
+.admin-restore-form {
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--rule-soft);
+}
+.admin-request-item .item-head,
+.admin-backup-item .item-head { row-gap: .25rem; }
+.admin-backup-item .item-title { overflow-wrap: anywhere; }
+.admin-restore-form input[type="text"] { font-family: var(--font-mono); }
+#adminMailStatus { font-weight: 600; }
+
+/* ---------- Videollamada WebRTC ---------- */
+
+.webrtc-panel .form-hint { max-width: 72ch; }
+.call-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin: .85rem 0;
+}
+.call-status { min-height: 1.4em; margin: .4rem 0; font-weight: 600; }
+.call-error { margin: .5rem 0; }
+.call-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: 1rem;
+    margin-top: .85rem;
+    align-items: start;
+}
+.call-local-wrap,
+.call-remote-wrap { min-width: 0; }
+.call-local-wrap h3,
+.call-remote-wrap h3 { margin-top: 0; }
+.call-video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--ink);
+    background: #111;
+    object-fit: cover;
+}
+.call-local { max-width: 34rem; }
+.call-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 8rem;
+    margin: 0;
+    padding: 1rem;
+    border: 1px dashed var(--rule);
+    background: var(--paper-raised);
+    color: var(--neutral);
+    text-align: center;
+}
+.call-remote-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: .75rem;
+}
+.call-remote-tile { min-width: 0; }
+.call-peer-name { margin: .35rem 0 0; font-weight: 700; }
+.call-peers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin: .5rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+.call-peers .item { flex: 1 1 12rem; min-width: 0; }
+
+@media (max-width: 760px) {
+    .call-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (forced-colors: active) {
+    .alert, .recovery-code, .call-video, .call-placeholder { border: 2px solid ButtonText; }
+}
+
 @media (max-width: 900px) {
     .member-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .member-form .btn { grid-column: 1 / -1; width: 100%; }

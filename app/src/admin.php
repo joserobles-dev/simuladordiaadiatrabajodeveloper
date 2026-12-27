@@ -11,6 +11,9 @@ function require_superadmin(array $user): void
     if (((int) ($user['is_superadmin'] ?? 0)) !== 1) {
         throw new AppException(t('api.admin_forbidden'), 403);
     }
+    if (!empty($user['mfa_setup_required'])) {
+        throw new AppException(t('api.mfa_superadmin_setup_required'), 403);
+    }
 }
 
 function admin_require_bool(mixed $value, string $label): bool
@@ -41,7 +44,7 @@ function admin_find_user(PDO $pdo, int $id): array
 {
     $stmt = $pdo->prepare(
         'SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher,
-                assistant_enabled, daily_step, session_version, created_at
+                assistant_enabled, daily_step, totp_enabled, session_version, created_at
          FROM users WHERE id = :id LIMIT 1'
     );
     $stmt->execute([':id' => $id]);

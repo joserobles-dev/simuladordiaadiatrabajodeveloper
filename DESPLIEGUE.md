@@ -66,6 +66,60 @@ docker compose down -v          # detener y borrar la BD (se re-inicializa)
 
 El contenedor monta el proyecto en `/var/www/html/simuladordiaadiatrabajodeveloper`, de modo que Apache aplica el `.htaccess` raíz igual que en el hosting.
 
+En local `docker-compose.yml` fija `REQUIRE_SUPERADMIN_MFA=0` para que las suites E2E puedan entrar con la cuenta seed sin TOTP. Si quieres probar en local el comportamiento de producción, arranca con `REQUIRE_SUPERADMIN_MFA=1 docker compose up -d` (en PowerShell: `$env:REQUIRE_SUPERADMIN_MFA='1'; docker compose up -d`) y activa MFA en el superadministrador desde **Equipo y modo**; sin MFA completado el superadministrador puede iniciar sesión pero no entra en Administración.
+
+### Correo saliente y enlaces de recuperación
+
+Para que la recuperación de contraseña envíe correos reales, define `MAIL_ENABLED=1` y el transporte elegido (`MAIL_TRANSPORT=mail` usa `mail()` de PHP, que en este contenedor no hay MTA; usa `smtp` con `MAIL_HOST`, `MAIL_PORT`, `MAIL_ENCRYPTION=tls|ssl|none`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` y `MAIL_FROM_NAME`, o bien `log` para desarrollo). Si prefieres no tocar variables de entorno, declara el bloque `mail` en `app/src/config.local.php` (ver sección 2). Sin correo configurado (`mail_is_configured()` devuelve `false`), la recuperación pública responde igual de genérica pero no envía nada y el superadministrador debe generar el enlace desde **Administración**; el panel muestra `mail_configured: false` en el estado de correo.
+
+### Copias de seguridad automáticas y retención
+
+El script CLI `tools/backup.php` crea una copia SQL completa en `app/storage/backups/` y aplica la retención configurada (`BACKUP_RETENTION_COUNT`, por defecto 14 copias; `BACKUP_RETENTION_DAYS`, por defecto 90 días; `0` desactiva el límite de días). Opciones: `--json` (salida en JSON) y `--no-prune` (crea la copia sin borrar antiguas). Devuelve código 0 si todo va bien, 1 si falla la copia y 2 si recibe una opción desconocida.
+
+```powershell
+# En Docker, como el usuario de Apache para que las copias sean legibles por PHP
+docker compose exec --user www-data -T web php tools/backup.php
+docker compose exec --user www-data -T web php tools/backup.php --no-prune --json
+```
+
+En hosting compartido (cdmon), la tarea cron debe ejecutarse con el mismo usuario propietario de `app/storage/backups/` que atiende Apache/PHP; si cron corre como otro usuario, las copias quedan con permisos `0600` y PHP no podrá leerlas ni restaurarlas desde **Administración**. Ejemplo de crontab diaria a las 03:00:
+
+```cron
+0 3 * * * cd /ruta/a/simuladordiaadiatrabajodeveloper && /usr/local/bin/php tools/backup.php >/dev/null 2>&1
+```
+
+Comprueba el resultado con `docker compose exec web sh -c 'ls -la app/storage/backups'` o ejecutando el script con `--json`. Las copias contienen datos personales y hashes de contraseñas: no las descargues por web (están bloqueadas con `403`) y aplícales la política de copias externas del centro.
+
+### Restauración de copias desde Administración
+
+Además de importar un `.sql` con `mariadb`/`phpMyAdmin`, el superadministrador puede listar, borrar y **restaurar** las copias desde **Administración → Copias de seguridad**:
+
+- La restauración exige doble confirmación en la interfaz y validación en servidor (nombre con formato `db-backup-AAAA-MM-DD-HHMMSS-xxxxxxxx.sql`, CSRF y `confirm`).
+- Antes de restaurar se crea automáticamente una **copia previa de seguridad**; si falla, no se toca la base de datos.
+- Solo se restauran las tablas declaradas en el esquema de la app; las tablas ajenas al esquema quedan intactas.
+- Al terminar se invalidan las sesiones del resto de usuarios (rotación de `session_epoch`), se rota el token CSRF y se registra la auditoría en el log.
+- El borrado de copias también exige confirmación y validación del nombre.
+
+### Videollamada WebRTC y limitaciones en hosting compartido
+
+La vista **Videollamada** implementa una llamada de vídeo/audio P2P real (`RTCPeerConnection`, `getUserMedia`) entre los miembros de la sala única del equipo:
+
+- **HTTPS obligatorio** en producción (salvo `http://localhost`): los navegadores bloquean cámara y micrófono en orígenes inseguros. La CSP del panel incluye `media-src 'self' blob:` y la cabecera `Permissions-Policy` de la página del panel permite `camera=(self), microphone=(self)`; las páginas de cuenta y la API siguen con cámara y micrófono deshabilitados.
+- **Sin WebSocket**: la señalización (ofertas, respuestas y candidatos ICE) viaja por polling HTTP contra la API y se guarda en las tablas `webrtc_peers` y `webrtc_signals` (limpieza automática por TTL: 25 s de presencia, 120 s de señal; intervalo de polling 1500 ms). Es compatible con cualquier Apache/cdmon sin procesos persistentes, a cambio de una latencia algo mayor al conectar.
+- **STUN/TURN**: por defecto solo se usa `stun:stun.l.google.com:19302`. En redes de aula con NAT simétrico o cortafuegos restrictivo puede que la conexión P2P falle; añade un servidor TURN (por ejemplo coturn) en `app/src/config.local.php`:
+
+```php
+'webrtc' => [
+    'ice_servers' => [
+        ['urls' => ['stun:stun.l.google.com:19302']],
+        ['urls' => ['turn:turn.tu-dominio.com:3478'], 'username' => 'usuario', 'credential' => 'secreto'],
+    ],
+],
+```
+
+- **Permisos y dispositivos**: el navegador pide permiso de cámara y micrófono al pulsar **Entrar en la llamada**. Si se deniega o no hay dispositivos, la interfaz muestra un error accesible sin romper el panel. Las llamadas son P2P entre navegadores (sin grabación ni servidor de medios); cuantos más participantes, más consumo de subida por cliente.
+- **Pruebas**: `tests/e2e/browser-scope.mjs` lanza Chrome headless con `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream` y verifica sala, vídeo local, botones de micrófono/cámara, salida y axe-core/reflow. `tests/e2e/webrtc-e2e.mjs` cubre la API de señalización y limpieza por TTL. Para una prueba real entre dos equipos, abre la vista en dos navegadores con HTTPS y comprueba que se ven y se oyen; si no conectan, revisa la consola de red y añade TURN.
+
 ### Reinicio de base de datos desde el panel docente
 
 Con la aplicación levantada, el docente también puede reiniciar la BD con el botón **Reiniciar la base de datos** de la cabecera. Antes de borrar nada crea un volcado SQL en `app/storage/backups/` dentro del proyecto montado; el archivo también queda disponible en el host en `app/storage/backups/db-backup-AAAA-MM-DD-HHMMSS-xxxxxxxx.sql`. En Docker el usuario de Apache puede escribir esa carpeta sin ajustes (el `command` de `docker-compose.yml` crea la carpeta y ajusta permisos al arrancar). Comprueba el resultado con:
@@ -81,7 +135,7 @@ La carpeta está bloqueada por web (`.htaccess` propio y regla `^app/(?:src|sql|
 
 En ambos casos, antes de tocar la base de datos se valida la configuración: hace falta un `seed_file` legible o `preserve_users => true`; si faltan ambos o se combinan mal, el reinicio responde `500` sin modificar nada ni crear copia. Solo se eliminan tablas declaradas en `app/sql/schema.sql` (las tablas ajenas a la app quedan intactas; las vistas solo se borran si están en `allowed_views`). Con `preserve_users => true` se conservan `users` y `sprints` y no se ejecuta seed, de modo que las cuentas existentes siguen operativas. Tras un reinicio correcto se rota el token CSRF, se invalida el resto de sesiones abiertas (fichero de época `app/storage/session_epoch`, escribible por PHP), la sesión del docente que reinicia continúa y la operación queda auditada en el log con actor, copia, tablas, seed, usuarios conservados y sesiones invalidadas.
 
-Para restaurar una copia (por ejemplo tras un reinicio equivocado), impórtala con phpMyAdmin o el cliente `mariadb`/`mysql`. En Docker:
+Para restaurar una copia (por ejemplo tras un reinicio equivocado), puedes usar **Administración → Copias de seguridad** (superadministrador con MFA, con copia previa de seguridad y doble confirmación; ver más abajo) o importarla con phpMyAdmin / el cliente `mariadb`/`mysql`. En Docker:
 
 ```bash
 docker compose exec -T db sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' < app/storage/backups/db-backup-AAAA-MM-DD-HHMMSS-xxxxxxxx.sql
@@ -122,10 +176,40 @@ return [
         // Solo para la primera instalación. Mínimo 16 caracteres. Elimínalo después.
         'token' => 'una-cadena-aleatoria-larga-y-unica',
     ],
+    // URL pública de app/public: necesaria para que los enlaces de recuperación
+    // por correo apunten al dominio correcto. Si se omite, se deduce de la petición.
+    'public_url' => 'https://puntomalgratdemar.com/simuladordiaadiatrabajodeveloper/app/public',
+    // MFA obligatorio para superadministración (por defecto ya es true).
+    'security' => [
+        'require_superadmin_mfa' => true,
+    ],
+    // Correo saliente para recuperación de contraseña (opcional).
+    'mail' => [
+        'enabled' => true,
+        'transport' => 'smtp', // 'mail', 'smtp' o 'log'
+        'host' => 'smtp.tu-proveedor.com',
+        'port' => 587,
+        'encryption' => 'tls', // 'tls', 'ssl' o 'none'
+        'username' => 'no-reply@tu-dominio.com',
+        'password' => 'tu-contraseña-smtp',
+        'from' => 'no-reply@tu-dominio.com',
+        'from_name' => 'Simulador de Equipo Fullstack',
+    ],
+    // Copias automáticas: retención por número y días (0 días = sin límite de antigüedad).
+    'backups' => [
+        'retention_count' => 14,
+        'retention_days' => 90,
+    ],
+    // TTL del enlace de recuperación (segundos, mínimo 300).
+    'password_reset' => [
+        'ttl_seconds' => 3600,
+    ],
 ];
 ```
 
-También se pueden usar variables de entorno (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `MODE`, `APP_TIMEZONE`, `SETUP_TOKEN`) si el hosting las permite.
+También se pueden usar variables de entorno (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `MODE`, `APP_TIMEZONE`, `SETUP_TOKEN`, `APP_URL`, `REQUIRE_SUPERADMIN_MFA`, `MAIL_*`, `BACKUP_RETENTION_COUNT`, `BACKUP_RETENTION_DAYS`, `PASSWORD_RESET_TTL`) si el hosting las permite.
+
+En hosting compartido, el correo por `mail()` suele funcionar si el dominio está configurado en el panel; para SMTP usa el host, puerto y credenciales que facilite el proveedor (y configura SPF/DKIM si quieres que los correos no caigan en spam). Si no configuras correo, la recuperación pública no envía nada y el superadministrador genera el enlace manual desde **Administración**.
 
 Configuración del reinicio de base de datos. En producción (`'environment' => 'production'` o `MODE=production`) está **desactivado por defecto**: `reset.enabled => false`, `reset.seed_file => false`, `reset.preserve_users => false` y `reset.allowed_views => []`. El botón no se muestra y la API devuelve `403`. Si quieres habilitarlo, elige **una** de estas dos modalidades en `app/src/config.local.php`:
 
@@ -222,15 +306,19 @@ Antes de usar el botón en hosting compartido:
 
 Las cuentas con `users.is_superadmin = 1` tienen una vista **Administración** (pestaña solo visible para ellas; la API responde `403` al resto, aunque conozcan el endpoint) desde la que se hace todo sin tocar SQL:
 
-- **Cuentas**: crear docentes o alumnado, cambiar nombre, rol de sprint, modo guiado/libre, marcar o quitar superadministrador, restablecer la contraseña y eliminar cuentas con confirmación en dos pasos. Al restablecer una contraseña se incrementa `session_version` y se cierran las sesiones abiertas de esa cuenta. No se puede degradar ni eliminar la propia cuenta de superadministrador, ni dejar el sistema sin ningún superadministrador, ni marcar como superadministrador a un rol que no sea `teacher`.
+- **Cuentas**: crear docentes o alumnado, cambiar nombre, rol de sprint, modo guiado/libre, marcar o quitar superadministrador, restablecer la contraseña, generar un **enlace manual de recuperación** y eliminar cuentas con confirmación en dos pasos. Al restablecer una contraseña se incrementa `session_version` y se cierran las sesiones abiertas de esa cuenta. No se puede degradar ni eliminar la propia cuenta de superadministrador, ni dejar el sistema sin ningún superadministrador, ni marcar como superadministrador a un rol que no sea `teacher`.
+- **Solicitudes de alta**: el formulario público `app/public/register.php` crea una solicitud pendiente (sin dar acceso ni reservar el correo de forma visible); desde Administración se aprueba indicando rol y modo, o se rechaza. La aprobación crea la cuenta con la contraseña elegida por la persona solicitante y registra la acción.
 - **Sprints**: crear sprints planificados o activos y activar uno existente. Solo puede haber un sprint activo; al activar otro, el anterior pasa a `closed`. Las fechas deben ser coherentes (`starts_on <= ends_on`).
+- **Copias de seguridad**: listar copias, borrar una copia con confirmación o restaurarla con **doble confirmación** (la restauración crea antes una copia de seguridad, solo toca tablas del esquema y rota las sesiones del resto de usuarios y el CSRF).
 - **Baja de cuentas**: al eliminar un usuario se borran en cascada sus datos asociados según el esquema (tickets asignados quedan sin asignar, standups/mensajes/commits propios se eliminan). Si prefieres conservar su histórico, cambia su contraseña en lugar de eliminarlo.
 
-Para convertir en superadministrador una cuenta docente ya existente (por ejemplo, tras una actualización) ejecuta una vez en phpMyAdmin: `UPDATE users SET is_superadmin = 1 WHERE email = 'tu-correo@dominio.com';`. Solo las cuentas con `sprint_role = 'teacher'` deberían tener ese flag. No hay auto-registro ni recuperación de contraseña por correo: las cuentas y los olvidos de contraseña se gestionan desde este panel.
+Para convertir en superadministrador una cuenta docente ya existente (por ejemplo, tras una actualización) ejecuta una vez en phpMyAdmin: `UPDATE users SET is_superadmin = 1 WHERE email = 'tu-correo@dominio.com';`. Solo las cuentas con `sprint_role = 'teacher'` deberían tener ese flag. Con `REQUIRE_SUPERADMIN_MFA=1` (por defecto), el superadministrador debe activar antes el MFA TOTP desde **Equipo y modo**; hasta entonces puede iniciar sesión pero la pestaña Administración permanece oculta y la API responde `409`/`api.mfa_superadmin_setup_required`. Para desactivar el MFA de un superadministrador hace falta contraseña y código, y la API rechaza la desactivación mientras el flag esté activo o la cuenta siga siendo superadministradora.
 
 ### Actualizar una instalación existente
 
-`app/sql/schema.sql` usa `CREATE TABLE IF NOT EXISTS`, por lo que no añade columnas nuevas a tablas que ya existen. Si actualizas una instalación creada antes del panel de Administración, ejecuta una vez en phpMyAdmin el contenido de `app/sql/migrations/2026-12-25_admin_setup.sql`:
+`app/sql/schema.sql` usa `CREATE TABLE IF NOT EXISTS`, por lo que no añade columnas nuevas a tablas que ya existen. Si actualizas una instalación creada antes del paquete de alcance (MFA, auto-registro, recuperación, rate limit compartido y WebRTC), ejecuta una vez en phpMyAdmin el contenido de `app/sql/migrations/2026-12-26_scope_features.sql` (es idempotente con `IF NOT EXISTS`): añade columnas TOTP a `users` y crea las tablas `user_recovery_codes`, `registration_requests`, `password_resets`, `rate_limits`, `webrtc_peers` y `webrtc_signals`. En Docker no hace falta migrar: `docker compose down -v && docker compose up -d` recrea la base de datos desde el esquema actual.
+
+Si actualizas una instalación creada antes del panel de Administración, ejecuta una vez en phpMyAdmin el contenido de `app/sql/migrations/2026-12-25_admin_setup.sql`:
 
 ```sql
 ALTER TABLE users
@@ -249,7 +337,7 @@ Para actualizar una instalación ya existente sin volver a subir todo:
 - Si el cambio incluye el esquema, ejecuta antes/después la migración correspondiente de `app/sql/migrations/` según se indique. Los cambios de PHP/CSS/JS no necesitan migración.
 - Tras subir, fuerza recarga (`Ctrl+F5`) y comprueba la consola del navegador y los `403` de la checklist.
 
-Los cambios de esta última revisión que afectan a producción fueron únicamente: `app/public/assets/favicon.svg` (nuevo), `app/public/assets/js/i18n.js`, `app/public/inicio.html`, `app/public/login.php`, `app/public/index.php`, `app/public/setup.php` y `app/src/lang/{ca,es,en}.php`.
+Los cambios de esta revisión de alcance que afectan a producción: `app/sql/migrations/2026-12-26_scope_features.sql` (nuevo), `app/public/{register,forgot,reset}.php` (nuevos), `app/public/assets/js/account.js` (nuevo), `app/public/assets/js/i18n.js`, `app/public/login.php`, `app/public/index.php`, `app/public/api.php`, `app/src/{mfa,totp,onboarding,mail,backup,webrtc,rate_limit}.php` (nuevos), cambios en el resto de `app/src/` y `app/public/assets/{css,js}/`, y `tools/backup.php` (solo si quieres programar copias por cron; no se sirve por web). Sube también los `.htaccess` si han cambiado y no subas `app/storage/mail.log`, `app/storage/backups/` ni `app/storage/session_epoch`.
 
 Si actualizas desde una versión anterior al botón de reinicio, asegúrate de que `app/storage/backups/` existe y es escribible, y de que el `.htaccess` raíz incluye la regla `RewriteRule ^app/(?:src|sql|storage)(?:/|$) - [F,L,NC]`.
 
@@ -308,8 +396,13 @@ location ~ \.php$ {
 - [ ] `docker/mysql/seed.sql` **no** importado; cuentas demo eliminadas o con contraseñas nuevas. La pantalla de acceso en producción no debe mostrar la tabla de cuentas demo (se oculta automáticamente con `environment => 'production'`).
 - [ ] Esquema creado por el asistente web o `app/sql/schema.sql` importado, y las tablas existen.
 - [ ] Si se usó el asistente web: `setup.php` devuelve `404`, el bloque `setup`/`SETUP_TOKEN` ya no está en la configuración y no queda ningún formulario de instalación accesible. En `users` hay al menos un docente con `is_superadmin = 1` y ninguna cuenta de alumnado lo tiene.
-- [ ] Panel de Administración: solo visible y accesible para superadministradores; una cuenta docente normal no ve la pestaña y la API le responde `403`; se comprueba crear/editar una cuenta, restablecer una contraseña (revoca la sesión antigua) y activar un sprint (queda un único activo).
+- [ ] Panel de Administración: solo visible y accesible para superadministradores con MFA completado; una cuenta docente normal no ve la pestaña y la API le responde `403`; se comprueba crear/editar una cuenta, aprobar/rechazar una solicitud de alta, restablecer una contraseña (revoca la sesión antigua), generar un enlace manual de recuperación y activar un sprint (queda un único activo).
+- [ ] Migración `2026-12-26_scope_features.sql` aplicada si la instalación existía antes del paquete de alcance; comprobar que existen las tablas `rate_limits`, `webrtc_peers`, `webrtc_signals`, `registration_requests`, `password_resets` y `user_recovery_codes` y las columnas `totp_*` en `users`.
+- [ ] `REQUIRE_SUPERADMIN_MFA=1` (valor por defecto) y superadministrador con MFA TOTP activo y códigos de recuperación guardados; comprobar que sin MFA no aparece Administración y que la API bloquea acciones admin.
+- [ ] `APP_URL` configurado con la URL pública de `app/public` si se usa recuperación por correo; `MAIL_ENABLED=1` y transporte probado (envío real o `log` en desarrollo). Comprobar que `forgot.php` responde siempre de forma genérica y que el enlace caduca y es de un solo uso; si no hay correo, verificar el enlace manual desde Administración.
 - [ ] `app/storage/backups/` existe, es escribible por PHP y no se puede descargar por web (`403`); política de copias y retención decidida. `app/storage/` permite escribir `session_epoch` para invalidar sesiones tras un reinicio.
+- [ ] Tarea cron de `php tools/backup.php` ejecutada con el mismo usuario que Apache/PHP, probada con `--json` y con la retención configurada; comprobar que las copias creadas por CLI son legibles/restaurables desde Administración y que la restauración pide doble confirmación y crea copia previa.
+- [ ] Videollamada: acceder por HTTPS (o `localhost`), comprobar permiso de cámara/micrófono, presencia de dos participantes y, si el aula lo necesita, añadir servidor TURN en `webrtc.ice_servers`.
 - [ ] `reset.enabled` es `false` (por defecto en producción) o, si se ha habilitado a propósito, existe un `seed_file` propio o `preserve_users => true` (nunca ambos y nunca el seed demo).
 - [ ] `install.php`, `init_users.php`, `tools/` y `tests/` bloqueados (`.htaccess` o regla del servidor).
 - [ ] Comprobar respuestas: `/app/src/config.php` → 403, `/app/storage/backups/` → 403, `/app/storage/session_epoch` → 403, `/app/public/setup.php` → 404 (tras instalar y quitar el token), `/docker-compose.yml` → 403, `/package.json` → 403, `/tools/check.mjs` → 403, `/tests/e2e/e2e.mjs` → 403, `/MANUAL_DE_USO.md` → 403, `/app/public/inicio.html` → 403, `/` → 200, `/app/public/assets/favicon.svg` → 200 (sin 404 de favicon en consola).
@@ -328,9 +421,13 @@ location ~ \.php$ {
 - **Cookies no se guardan**: entra por la URL exacta del subdirectorio y no mezcles `http://` y `https://`; el path de la cookie es `.../app/public/`.
 - **PHP de XAMPP (8.2) sirve para lint/pruebas básicas**, pero la versión de referencia es 8.5/8.6 en Docker. El código no usa funciones exclusivas de 8.5, aunque se valida en esa versión.
 - **El botón de reinicio falla con «No se pudo crear la copia de seguridad»**: revisa que `app/storage/backups/` exista y que el usuario de PHP pueda escribir en ella; la base de datos no se ha modificado. En hosting compartido, ajusta propietario/permisos desde el panel o crea la carpeta con el usuario de la cuenta.
+- **La restauración o el listado no ven las copias creadas por cron**: ejecuta `tools/backup.php` como el usuario de Apache/PHP (en Docker: `docker compose exec --user www-data ...`). Si se ejecutó como root, las copias quedan `0600` y PHP no puede leerlas; corrige el propietario/permisos (`chown`/`chmod`) o vuelve a crearlas con el usuario correcto.
+- **No llegan los correos de recuperación**: comprueba `MAIL_ENABLED=1`, `MAIL_*` y el `log` de PHP; en Docker `mail()` no tiene MTA, usa `transport => 'smtp'` o `'log'`. Revisa también que `APP_URL` apunte al dominio real (si no, el enlace sale con `localhost`). Sin correo, genera el enlace desde **Administración**.
+- **No aparece la pestaña Administración siendo superadministrador**: además de `is_superadmin` y `sprint_role = 'teacher'`, con `REQUIRE_SUPERADMIN_MFA=1` hay que activar MFA TOTP desde **Equipo y modo**; hasta entonces la UI la oculta y la API responde `409` (`api.mfa_superadmin_setup_required`).
+- **La videollamada pide permisos y falla o no se ve el vídeo**: entra por HTTPS (o `localhost`), acepta los permisos de cámara/micrófono y revisa la consola; si conecta a medias en una red de aula, añade un servidor TURN en `webrtc.ice_servers`. En pruebas automáticas se usan `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`.
 - **El botón de reinicio no aparece en producción**: es lo esperado. El reinicio está desactivado por defecto con `environment=production`; actívalo con `enabled => true` y un `seed_file` propio o `preserve_users => true` como se indica en la sección 2. Si aparece un error `500` de configuración inválida, faltan ambos o se han puesto los dos a la vez.
 - **Tras un reinicio siguen abiertas sesiones antiguas**: comprueba que `app/storage/` sea escribible por PHP para poder rotar `app/storage/session_epoch`; el log registra el aviso si falla la rotación.
-- **Error 403 en todos los `.sql` o en `app/storage`**: es el comportamiento esperado; si necesitas administrar las copias, descárgalas por FTP/SSH o desde el gestor de archivos del hosting, nunca por HTTP. Para restaurar una copia, impórtala con phpMyAdmin o el cliente `mariadb`/`mysql`.
+- **Error 403 en todos los `.sql` o en `app/storage`**: es el comportamiento esperado; si necesitas administrar las copias, descárgalas por FTP/SSH o desde el gestor de archivos del hosting, nunca por HTTP. Para restaurar una copia puedes usar **Administración → Copias de seguridad** (superadministrador con MFA) o importarla con phpMyAdmin / el cliente `mariadb`/`mysql`.
 - **En producción siguen apareciendo las cuentas demo en el login**: comprueba que `app/src/config.local.php` tenga `'environment' => 'production'` (o `MODE=production`). OPcache puede tardar unos segundos en revalidar `config.local.php`; si acabas de cambiarlo, espera y recarga. La tabla demo solo se renderiza cuando el entorno no es `production`.
 - **`setup.php` devuelve 404**: es lo esperado con el token eliminado, con `app/storage/setup.lock` presente o en cuanto existe algún usuario. Si ocurre durante la primera instalación, revisa que el token tenga al menos 16 caracteres, que la BD esté vacía (sin tabla `users` con filas), que no exista `app/storage/setup.lock` y que `app/storage/` sea escribible. Si has perdido el token, añade de nuevo el bloque `setup` en `config.local.php`, instala y vuelve a quitarlo.
 - **No aparece la pestaña Administración**: solo se muestra a cuentas con `users.is_superadmin = 1` y `sprint_role = 'teacher'`. Comprueba la columna y ejecuta `UPDATE users SET is_superadmin = 1 WHERE email = 'tu-correo@dominio.com';` si actualizaste una instalación antigua sin ejecutar la migración. Si no ves la columna `is_superadmin`, aplica `app/sql/migrations/2026-12-25_admin_setup.sql`.

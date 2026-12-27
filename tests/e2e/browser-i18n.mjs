@@ -88,7 +88,7 @@ try {
     await waitFor(`!!document.querySelector('#resumenContent .card-grid')`, 'resumen');
     const es = await evaluate(`({ lang: document.documentElement.lang, nav: [...document.querySelectorAll('.nav-link')].map(a => a.textContent), cards: document.getElementById('resumenContent').innerText.slice(0, 200), title: document.title })`);
     assert.equal(es.lang, 'es-ES');
-    assert.deepEqual(es.nav, ['Resumen', 'Tablero', 'Standup diario', 'Commits y PRs', 'Chat del equipo', 'Equipo y modo', 'Cierre de jornada']);
+    assert.deepEqual(es.nav, ['Resumen', 'Tablero', 'Standup diario', 'Commits y PRs', 'Chat del equipo', 'Equipo y modo', 'Videollamada', 'Cierre de jornada']);
     assert.match(es.cards, /Sprint 03/);
     assert.match(es.title, /Resumen/);
     // Clic en EN dentro del panel
@@ -97,7 +97,7 @@ try {
     await waitFor(`!!document.querySelector('#resumenContent .card-grid')`, 'resumen EN');
     const en = await evaluate(`({ lang: document.documentElement.lang, nav: [...document.querySelectorAll('.nav-link')].map(a => a.textContent), cards: document.getElementById('resumenContent').innerText, footer: document.querySelector('.app-footer').innerText, current: document.querySelector('.lang-switch a[aria-current="true"]').textContent })`);
     assert.equal(en.lang, 'en-GB');
-    assert.deepEqual(en.nav, ['Overview', 'Board', 'Daily standup', 'Commits and PRs', 'Team chat', 'Team and mode', 'Close the day']);
+    assert.deepEqual(en.nav, ['Overview', 'Board', 'Daily standup', 'Commits and PRs', 'Team chat', 'Team and mode', 'Video call', 'Close the day']);
     assert.match(en.cards, /Sprint 03/);
     assert.match(en.cards, /Guided mode path|Next step/i);
     assert.match(en.footer, /Session protected/);

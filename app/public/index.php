@@ -18,6 +18,7 @@ if ($user === null) {
 $csrf = csrf_token();
 $isTeacher = ($user['sprint_role'] === 'teacher');
 $isSuperadmin = ((int) ($user['is_superadmin'] ?? 0)) === 1;
+$canAdmin = $isSuperadmin && empty($user['mfa_setup_required']);
 $resetConfig = app_config()['reset'] ?? [];
 $resetEnabled = $isTeacher && is_array($resetConfig) && ($resetConfig['enabled'] ?? false) === true;
 $adminToday = new DateTimeImmutable('today');
@@ -76,8 +77,9 @@ if ($roleLabel === $roleKey) {
             <li><a class="nav-link" href="#commits" data-view="commits"><?php echo te('nav.commits'); ?></a></li>
             <li><a class="nav-link" href="#chat" data-view="chat"><?php echo te('nav.chat'); ?></a></li>
             <li><a class="nav-link" href="#equipo" data-view="equipo"><?php echo te('nav.equipo'); ?></a></li>
+            <li><a class="nav-link" href="#llamada" data-view="llamada"><?php echo te('nav.llamada'); ?></a></li>
             <li><a class="nav-link" href="#cierre" data-view="cierre"><?php echo te('nav.cierre'); ?></a></li>
-            <?php if ($isSuperadmin): ?>
+            <?php if ($canAdmin): ?>
             <li><a class="nav-link" href="#admin" data-view="admin"><?php echo te('nav.admin'); ?></a></li>
             <?php endif; ?>
         </ul>
@@ -345,12 +347,111 @@ if ($roleLabel === $roleKey) {
                 <p id="modeLockNote" class="lock-note" hidden></p>
             </section>
 
+            <section class="panel" id="mfaPanel" aria-labelledby="mfaTitle">
+                <h3 id="mfaTitle"><?php echo te('mfa.title'); ?></h3>
+                <p class="form-hint"><?php echo te('mfa.help'); ?></p>
+                <p id="mfaState" class="form-hint" role="status"></p>
+                <p id="mfaMessage" class="form-hint" role="status"></p>
+
+                <div id="mfaStartArea">
+                    <button type="button" class="btn btn-primary btn-small" id="mfaStartButton"><?php echo te('mfa.start'); ?></button>
+                </div>
+
+                <div id="mfaSetupArea" hidden>
+                    <p class="form-hint"><?php echo te('mfa.setup_help'); ?></p>
+                    <dl class="kv mfa-kv">
+                        <dt><?php echo te('mfa.secret_label'); ?></dt>
+                        <dd><code id="mfaSecret" class="mfa-code"></code></dd>
+                        <dt><?php echo te('mfa.uri_label'); ?></dt>
+                        <dd><code id="mfaUri" class="mfa-uri"></code></dd>
+                    </dl>
+                    <form id="mfaConfirmForm" class="form-grid">
+                        <div class="field field-wide">
+                            <label for="mfaConfirmCode"><?php echo te('mfa.code_label'); ?></label>
+                            <input type="text" id="mfaConfirmCode" name="code" required maxlength="10" inputmode="numeric" autocomplete="one-time-code" spellcheck="false">
+                        </div>
+                        <div class="form-actions field-wide">
+                            <button type="submit" class="btn btn-primary btn-small"><?php echo te('mfa.confirm_button'); ?></button>
+                            <button type="button" class="btn btn-ghost btn-small" id="mfaSetupCancel"><?php echo te('common.cancel'); ?></button>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="mfaRecoveryArea" hidden>
+                    <p class="form-hint"><?php echo te('mfa.recovery_codes_help'); ?></p>
+                    <ul id="mfaRecoveryCodes" class="recovery-codes"></ul>
+                    <button type="button" class="btn btn-ghost btn-small" id="mfaRecoveryDismiss"><?php echo te('mfa.recovery_codes_done'); ?></button>
+                </div>
+
+                <div id="mfaDisableArea" hidden>
+                    <form id="mfaDisableForm" class="form-grid">
+                        <p class="form-hint field-wide"><?php echo te('mfa.disable_help'); ?></p>
+                        <div class="field">
+                            <label for="mfaDisablePassword"><?php echo te('login.password'); ?></label>
+                            <input type="password" id="mfaDisablePassword" name="password" required maxlength="200" autocomplete="current-password">
+                        </div>
+                        <div class="field">
+                            <label for="mfaDisableCode"><?php echo te('mfa.code_label'); ?></label>
+                            <input type="text" id="mfaDisableCode" name="code" required maxlength="40" autocomplete="one-time-code" spellcheck="false">
+                        </div>
+                        <div class="form-actions field-wide">
+                            <button type="submit" class="btn btn-danger-outline btn-small"><?php echo te('mfa.disable_button'); ?></button>
+                        </div>
+                    </form>
+                    <p class="form-hint" id="mfaSuperadminNote" hidden><?php echo te('mfa.superadmin_required_note'); ?></p>
+                </div>
+            </section>
+
             <section class="sub-section" aria-labelledby="teamTitle">
                 <h3 id="teamTitle"><?php echo te('equipo.team_title'); ?></h3>
                 <div id="teamList" class="stack">
                     <p class="empty"><?php echo te('equipo.loading'); ?></p>
                 </div>
             </section>
+        </section>
+
+        <!-- ===================== VIDEOLLAMADA WEBRTC ===================== -->
+        <section class="view" id="view-llamada" data-view="llamada" aria-labelledby="title-llamada" hidden>
+            <div class="view-head">
+                <div>
+                    <p class="eyebrow mono"><?php echo te('view.llamada.eyebrow'); ?></p>
+                    <h2 id="title-llamada" tabindex="-1"><?php echo te('view.llamada.title'); ?></h2>
+                    <p class="view-lead"><?php echo te('view.llamada.lead'); ?></p>
+                </div>
+            </div>
+
+            <div class="panel webrtc-panel">
+                <p class="form-hint"><?php echo te('call.help'); ?></p>
+                <?php if (!is_https()): ?>
+                <p class="alert alert-error" role="note"><?php echo te('call.insecure_note'); ?></p>
+                <?php endif; ?>
+                <div class="call-actions">
+                    <button type="button" class="btn btn-primary" id="callJoinButton"><?php echo te('call.join'); ?></button>
+                    <button type="button" class="btn btn-danger-outline" id="callLeaveButton" hidden><?php echo te('call.leave'); ?></button>
+                    <button type="button" class="btn btn-ghost btn-small" id="callMicButton" aria-pressed="true" hidden><?php echo te('call.mic_on'); ?></button>
+                    <button type="button" class="btn btn-ghost btn-small" id="callCamButton" aria-pressed="true" hidden><?php echo te('call.cam_on'); ?></button>
+                </div>
+                <p id="callStatus" class="call-status" role="status" aria-live="polite"></p>
+                <p id="callError" class="alert call-error" role="alert" tabindex="-1" hidden></p>
+
+                <div class="call-layout">
+                    <div class="call-local-wrap">
+                        <h3><?php echo te('call.local_title'); ?></h3>
+                        <video id="callLocalVideo" class="call-video call-local" autoplay playsinline muted aria-label="<?php echo te('call.local_aria'); ?>"></video>
+                        <p id="callLocalPlaceholder" class="call-placeholder"><?php echo te('call.local_placeholder'); ?></p>
+                    </div>
+                    <div class="call-remote-wrap">
+                        <h3><?php echo te('call.remote_title'); ?></h3>
+                        <div id="callRemoteVideos" class="call-remote-grid"></div>
+                        <p id="callNoPeers" class="empty"><?php echo te('call.no_peers'); ?></p>
+                    </div>
+                </div>
+
+                <section class="sub-section" aria-labelledby="callPeersTitle">
+                    <h3 id="callPeersTitle"><?php echo te('call.peers_title'); ?></h3>
+                    <ul id="callPeers" class="call-peers"></ul>
+                </section>
+            </div>
         </section>
 
         <!-- ===================== CIERRE ===================== -->
@@ -373,7 +474,7 @@ if ($roleLabel === $roleKey) {
             </div>
         </section>
 
-        <?php if ($isSuperadmin): ?>
+        <?php if ($canAdmin): ?>
         <!-- ===================== ADMINISTRACION (SUPERADMIN) ===================== -->
         <section class="view" id="view-admin" data-view="admin" aria-labelledby="title-admin" hidden>
             <div class="view-head">
@@ -382,6 +483,13 @@ if ($roleLabel === $roleKey) {
                     <h2 id="title-admin" tabindex="-1"><?php echo te('view.admin.title'); ?></h2>
                     <p class="view-lead"><?php echo te('view.admin.lead'); ?></p>
                 </div>
+            </div>
+
+            <div id="adminResetResult" class="panel admin-reset-result" hidden>
+                <h3><?php echo te('admin.reset_link_title'); ?></h3>
+                <p class="form-hint"><?php echo te('admin.reset_link_help'); ?></p>
+                <p><code id="adminResetLink" class="mfa-uri"></code></p>
+                <p class="form-hint" id="adminResetMeta"></p>
             </div>
 
             <div class="columns-2 admin-columns">
@@ -483,8 +591,25 @@ if ($roleLabel === $roleKey) {
                             <p class="empty"><?php echo te('dash.loading'); ?></p>
                         </div>
                     </section>
+
+                    <section class="sub-section" aria-labelledby="adminRequestsTitle">
+                        <h3 id="adminRequestsTitle"><?php echo te('admin.requests_title'); ?></h3>
+                        <p class="form-hint"><?php echo te('admin.requests_help'); ?></p>
+                        <div id="adminRequests" class="stack">
+                            <p class="empty"><?php echo te('dash.loading'); ?></p>
+                        </div>
+                    </section>
                 </div>
             </div>
+
+            <section class="sub-section" aria-labelledby="adminBackupsTitle">
+                <h3 id="adminBackupsTitle"><?php echo te('admin.backups_title'); ?></h3>
+                <p class="form-hint" id="adminBackupsHelp"><?php echo te('admin.backups_help'); ?></p>
+                <p class="form-hint" id="adminMailStatus"></p>
+                <div id="adminBackups" class="stack">
+                    <p class="empty"><?php echo te('dash.loading'); ?></p>
+                </div>
+            </section>
         </section>
         <?php endif; ?>
     </main>

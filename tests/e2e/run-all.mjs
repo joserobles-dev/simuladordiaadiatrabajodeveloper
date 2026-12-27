@@ -16,7 +16,13 @@ const SUITES = [
   'browser-guide.mjs',
   'browser-training.mjs',
   'browser-a11y.mjs',
-  'setup-e2e.mjs'
+  'setup-e2e.mjs',
+  'rate-limit-e2e.mjs',
+  'mfa-e2e.mjs',
+  'onboarding-e2e.mjs',
+  'backups-e2e.mjs',
+  'webrtc-e2e.mjs',
+  'browser-scope.mjs'
 ];
 
 function runScript(script, args = []) {

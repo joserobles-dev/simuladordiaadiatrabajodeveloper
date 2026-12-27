@@ -154,6 +154,30 @@ function user_exists(PDO $pdo, int $id): bool
     return $stmt->fetchColumn() !== false;
 }
 
+function read_form_or_json(): array
+{
+    if ($_POST !== []) {
+        return $_POST;
+    }
+    $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+    if (str_contains($contentType, 'application/json')) {
+        return read_json_body();
+    }
+    return $_POST;
+}
+
+function enforce_shared_rate_limit(string $scope, string $identifier, int $max, int $window, string $message): string
+{
+    $key = shared_rate_limit_key($scope, $identifier);
+    if (shared_rate_limit_blocked($key, $max, $window)) {
+        header('Retry-After: ' . $window);
+        usleep(150000);
+        json_response(['status' => 'error', 'message' => $message], 429);
+    }
+    shared_rate_limit_record($key, $window);
+    return $key;
+}
+
 function generate_ticket_code(PDO $pdo): string
 {
     for ($i = 0; $i < 20; $i++) {
@@ -172,7 +196,7 @@ function build_bootstrap_data(PDO $pdo, array $user): array
     $isTeacher = $user['sprint_role'] === 'teacher';
 
     $team = [];
-    foreach ($pdo->query('SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step FROM users ORDER BY id') as $member) {
+    foreach ($pdo->query('SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher, assistant_enabled, daily_step, totp_enabled FROM users ORDER BY id') as $member) {
         if ($isTeacher) {
             $team[] = normalize_user($member + ['created_at' => null]);
         } else {
@@ -214,22 +238,30 @@ function build_bootstrap_data(PDO $pdo, array $user): array
         $pdo->query(PR_SELECT . ' ORDER BY p.id DESC LIMIT 100')->fetchAll()
     );
 
-    $admin = null;
-    if (((int) ($user['is_superadmin'] ?? 0)) === 1) {
-        $adminUsers = [];
-        $stmt = $pdo->query(
-            'SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher,
-                    assistant_enabled, daily_step, session_version, created_at
-             FROM users ORDER BY id'
-        );
-        foreach ($stmt->fetchAll() as $row) {
-            $adminUsers[] = normalize_user($row);
+        $admin = null;
+        $canAdmin = ((int) ($user['is_superadmin'] ?? 0)) === 1 && empty($user['mfa_setup_required']);
+        if ($canAdmin) {
+            $adminUsers = [];
+            $stmt = $pdo->query(
+                'SELECT id, name, email, sprint_role, is_superadmin, learning_mode, mode_locked_by_teacher,
+                        assistant_enabled, daily_step, totp_enabled, session_version, created_at
+                 FROM users ORDER BY id'
+            );
+            foreach ($stmt->fetchAll() as $row) {
+                $adminUsers[] = normalize_user($row);
+            }
+            $admin = [
+                'users' => $adminUsers,
+                'sprints' => all_sprints($pdo),
+                'registration_requests' => admin_list_registration_requests($pdo),
+                'backups' => list_database_backups(),
+                'mail_configured' => mail_is_configured(),
+                'backup_retention' => [
+                    'count' => (int) (app_config()['backups']['retention_count'] ?? 14),
+                    'days' => (int) (app_config()['backups']['retention_days'] ?? 90),
+                ],
+            ];
         }
-        $admin = [
-            'users' => $adminUsers,
-            'sprints' => all_sprints($pdo),
-        ];
-    }
 
     return [
         'user' => $user,
@@ -280,10 +312,132 @@ try {
                 json_response(['status' => 'error', 'message' => t('api.credentials_invalid')], 401);
             }
 
+            if ((int) ($user['totp_enabled'] ?? 0) === 1) {
+                mfa_login_begin($user);
+                log_app('Contrasena correcta; pendiente de MFA: usuario #' . $user['id']);
+                json_response([
+                    'status' => 'success',
+                    'mfa_required' => true,
+                    'message' => t('api.mfa_required'),
+                ]);
+            }
+
             establish_user_session($user);
             login_throttle_clear($email);
             log_app('Login correcto: usuario #' . $user['id']);
             json_response(['status' => 'success', 'user' => $user]);
+
+        case 'login_mfa':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $code = trim((string) ($_POST['code'] ?? ''));
+            $security = app_config()['security'];
+            $window = (int) $security['login_window_seconds'];
+            $ipKey = shared_rate_limit_key('login_mfa', request_client_ip());
+            if (shared_rate_limit_blocked($ipKey, (int) $security['login_ip_max_attempts'], $window)) {
+                header('Retry-After: ' . $window);
+                usleep(200000);
+                json_response(['status' => 'error', 'message' => t('api.login_throttled')], 429);
+            }
+            if ($code === '' || strlen($code) > 40) {
+                throw new InvalidArgumentException(t('api.mfa_code_required'));
+            }
+            try {
+                $mfaResult = mfa_login_verify(db(), $code);
+            } catch (Throwable $e) {
+                shared_rate_limit_record($ipKey, $window);
+                throw $e;
+            }
+            shared_rate_limit_clear($ipKey);
+            $mfaUser = $mfaResult['user'];
+            establish_user_session($mfaUser);
+            login_throttle_clear($mfaUser['email']);
+            log_app('Login MFA correcto: usuario #' . $mfaUser['id'] . ($mfaResult['recovery_used'] ? ' (codigo de recuperacion)' : ''));
+            json_response([
+                'status' => 'success',
+                'user' => $mfaUser,
+                'recovery_used' => (bool) $mfaResult['recovery_used'],
+            ]);
+
+        case 'mfa_setup_start':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            $setup = mfa_setup_start(db(), (int) $user['id']);
+            json_response(['status' => 'success', 'message' => t('api.mfa_setup_started'), 'setup' => $setup]);
+
+        case 'mfa_setup_confirm':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            $data = read_json_body();
+            $code = is_string($data['code'] ?? null) ? trim($data['code']) : '';
+            if ($code === '') {
+                throw new InvalidArgumentException(t('api.mfa_code_required'));
+            }
+            $mfaSetup = mfa_setup_confirm(db(), (int) $user['id'], $code);
+            log_app('MFA activado por usuario #' . (int) $user['id']);
+            json_response([
+                'status' => 'success',
+                'message' => t('api.mfa_enabled'),
+                'recovery_codes' => $mfaSetup['recovery_codes'],
+            ]);
+
+        case 'mfa_disable':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            $data = read_json_body();
+            $password = is_string($data['password'] ?? null) ? $data['password'] : '';
+            $code = is_string($data['code'] ?? null) ? trim($data['code']) : '';
+            mfa_disable(db(), (int) $user['id'], $password, $code);
+            json_response(['status' => 'success', 'message' => t('api.mfa_disabled')]);
+
+        case 'register':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $security = app_config()['security'];
+            enforce_shared_rate_limit(
+                'register',
+                request_client_ip(),
+                (int) $security['register_max_attempts'],
+                (int) $security['register_window_seconds'],
+                t('api.register_throttled')
+            );
+            $data = read_form_or_json();
+            registration_request_submit(db(), $data);
+            json_response(['status' => 'success', 'message' => t('api.register_submitted')], 201);
+
+        case 'password_reset_request':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $data = read_form_or_json();
+            $email = require_email($data['email'] ?? null, t('field.email'));
+            $security = app_config()['security'];
+            enforce_shared_rate_limit(
+                'password_reset',
+                $email . '|' . request_client_ip(),
+                (int) $security['password_reset_max_attempts'],
+                (int) $security['password_reset_window_seconds'],
+                t('api.password_reset_throttled')
+            );
+            password_reset_request(db(), $email);
+            json_response(['status' => 'success', 'message' => t('api.password_reset_sent')]);
+
+        case 'password_reset_complete':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $security = app_config()['security'];
+            enforce_shared_rate_limit(
+                'password_reset_complete',
+                request_client_ip(),
+                (int) $security['password_reset_max_attempts'] * 2,
+                (int) $security['password_reset_window_seconds'],
+                t('api.password_reset_throttled')
+            );
+            $data = read_form_or_json();
+            password_reset_complete(db(), $data);
+            json_response(['status' => 'success', 'message' => t('api.password_reset_done')]);
 
         case 'logout':
             require_method($method, ['POST']);
@@ -815,6 +969,140 @@ try {
                 'message' => t('api.admin_sprint_activated'),
                 'sprint' => $sprint,
             ]);
+
+        case 'admin_approve_registration':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            require_superadmin($user);
+            $data = read_json_body();
+            $created = admin_approve_registration(db(), $data, (int) $user['id']);
+            json_response([
+                'status' => 'success',
+                'message' => t('api.admin_request_approved'),
+                'user' => $created,
+            ], 201);
+
+        case 'admin_reject_registration':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            require_superadmin($user);
+            $data = read_json_body();
+            admin_reject_registration(db(), $data, (int) $user['id']);
+            json_response(['status' => 'success', 'message' => t('api.admin_request_rejected')]);
+
+        case 'admin_create_password_reset':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            require_superadmin($user);
+            $data = read_json_body();
+            $issued = admin_create_password_reset(db(), $data, (int) $user['id']);
+            json_response([
+                'status' => 'success',
+                'message' => t('api.admin_reset_link_created'),
+                'link' => $issued['link'],
+                'expires_at' => $issued['expires_at'],
+                'email' => $issued['email'],
+            ]);
+
+        case 'admin_delete_backup':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            require_superadmin($user);
+            $data = read_json_body();
+            if (($data['confirm'] ?? null) !== true) {
+                throw new InvalidArgumentException(t('api.admin_backup_confirm_required'));
+            }
+            $name = is_string($data['name'] ?? null) ? $data['name'] : '';
+            delete_database_backup($name);
+            log_app('Superadmin #' . (int) $user['id'] . ' elimino copia ' . $name);
+            json_response(['status' => 'success', 'message' => t('api.admin_backup_deleted', ['file' => $name])]);
+
+        case 'admin_restore_backup':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            require_superadmin($user);
+            $data = read_json_body();
+            $name = is_string($data['name'] ?? null) ? $data['name'] : '';
+            $confirmName = is_string($data['confirm_name'] ?? null) ? $data['confirm_name'] : '';
+            if (($data['confirm'] ?? null) !== true || $name === '' || !hash_equals($name, $confirmName)) {
+                throw new InvalidArgumentException(t('api.admin_backup_confirm_required'));
+            }
+            try {
+                $restore = restore_database_backup(db(), $name);
+            } catch (Throwable $e) {
+                log_app('Restauracion de copia fallida por superadmin #' . (int) $user['id'] . ': ' . $e->getMessage());
+                throw $e;
+            }
+            $epochRotated = false;
+            try {
+                $_SESSION['session_epoch'] = rotate_session_epoch();
+                $epochRotated = true;
+            } catch (Throwable $e) {
+                log_app('No se pudo rotar la epoca tras restaurar: ' . $e->getMessage());
+            }
+            try {
+                $stmt = db()->prepare('SELECT session_version FROM users WHERE id = :id LIMIT 1');
+                $stmt->execute([':id' => (int) $user['id']]);
+                $version = $stmt->fetchColumn();
+                if ($version !== false) {
+                    $_SESSION['session_version'] = max(1, (int) $version);
+                }
+            } catch (Throwable $ignored) {
+            }
+            $newCsrf = rotate_csrf_token();
+            log_app(
+                'Copia ' . $name . ' restaurada por superadmin #' . (int) $user['id']
+                . '; copia_previa=' . $restore['safety_backup']['name']
+            );
+            json_response([
+                'status' => 'success',
+                'message' => t('api.admin_backup_restored', ['file' => $name]),
+                'restore' => $restore,
+                'safety_backup' => $restore['safety_backup'],
+                'sessions_revoked' => $epochRotated,
+                'csrf_token' => $newCsrf,
+            ]);
+
+        /* ---------- WebRTC: sala unica con senalizacion por polling ---------- */
+
+        case 'webrtc_join':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            $joined = webrtc_join(db(), $user);
+            json_response(['status' => 'success', 'data' => $joined]);
+
+        case 'webrtc_poll':
+            require_method($method, ['GET']);
+            $user = require_api_auth();
+            $peerId = isset($_GET['peer_id']) && is_string($_GET['peer_id']) ? $_GET['peer_id'] : '';
+            $after = isset($_GET['after']) && is_string($_GET['after']) && ctype_digit($_GET['after'])
+                ? (int) $_GET['after']
+                : 0;
+            $poll = webrtc_poll(db(), $user, $peerId, $after);
+            json_response(['status' => 'success', 'data' => $poll]);
+
+        case 'webrtc_signal':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            $data = read_json_body();
+            $signal = webrtc_signal(db(), $user, $data);
+            json_response(['status' => 'success', 'id' => $signal['id']]);
+
+        case 'webrtc_leave':
+            require_method($method, ['POST']);
+            verify_csrf();
+            $user = require_api_auth();
+            $data = read_json_body();
+            $peerId = is_string($data['peer_id'] ?? null) ? $data['peer_id'] : '';
+            webrtc_leave(db(), $user, $peerId);
+            json_response(['status' => 'success', 'message' => t('api.webrtc_left')]);
 
         default:
             json_response(['status' => 'error', 'message' => t('api.action_unsupported')], 404);

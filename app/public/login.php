@@ -66,6 +66,7 @@ $langQuery = $rol !== '' ? ['rol' => $rol] : [];
             <form id="loginForm" action="api.php?action=login" method="post" accept-charset="UTF-8">
                 <input type="hidden" name="csrf_token" value="<?php echo e($csrf); ?>">
 
+                <div id="loginCredentials">
                 <div class="field">
                     <label for="email"><?php echo te('login.email'); ?></label>
                     <input
@@ -98,12 +99,36 @@ $langQuery = $rol !== '' ? ['rol' => $rol] : [];
                         placeholder="••••••••"
                     >
                 </div>
+                </div>
+
+                <div id="mfaFields" hidden>
+                    <div class="field">
+                        <label for="mfaCode"><?php echo te('login.mfa_label'); ?></label>
+                        <input
+                            type="text"
+                            id="mfaCode"
+                            name="code"
+                            maxlength="40"
+                            autocomplete="one-time-code"
+                            inputmode="text"
+                            spellcheck="false"
+                            aria-describedby="mfaHint"
+                        >
+                        <p class="field-hint" id="mfaHint"><?php echo te('login.mfa_hint'); ?></p>
+                    </div>
+                    <p><button type="button" class="link-button" id="mfaBack"><?php echo te('login.mfa_back'); ?></button></p>
+                </div>
 
                 <button type="submit" class="btn btn-primary" id="loginSubmit">
                     <span class="btn-label"><?php echo te('login.submit'); ?></span>
                     <span aria-hidden="true">→</span>
                 </button>
             </form>
+
+            <p class="auth-links">
+                <a href="register.php"><?php echo te('login.register_link'); ?></a>
+                <a href="forgot.php"><?php echo te('login.forgot_link'); ?></a>
+            </p>
 
             <?php if (!$esProduccion): ?>
             <details class="demo-accounts"<?php echo $esDocente ? '' : ' open'; ?>>

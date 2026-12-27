@@ -61,11 +61,12 @@ El profesorado usa la herramienta para acompañar y supervisar la práctica. Le 
 - **Reiniciar la base de datos** desde la cabecera, con confirmación explícita y copia de seguridad previa, para dejar el aula en el estado inicial entre grupos o al empezar un taller.
 - Revisar el standup del día y los mensajes de los canales del equipo.
 - Cambiar el estado de una Pull Request o acompañar su revisión.
+- Abrir una **videollamada** con el equipo desde la propia herramienta, si el centro lo permite.
 - Cerrar la jornada y detectar quién necesita ayuda.
 
 El panel del docente muestra las mismas secciones que el alumnado, con permisos adicionales para gestionar el modo de aprendizaje y supervisar el trabajo de todo el equipo.
 
-Además, el profesorado con el rol de **superadministrador** (una cuenta docente de confianza designada al instalar el simulador o por otra persona superadministradora) dispone de la pestaña **Administración** para dar de alta cuentas, restablecer contraseñas, gestionar quién es docente o alumnado y crear o activar sprints, todo desde la web y sin tocar SQL.
+Además, el profesorado con el rol de **superadministrador** (una cuenta docente de confianza designada al instalar el simulador o por otra persona superadministradora) dispone de la pestaña **Administración** para aprobar o rechazar solicitudes de alta, crear y editar cuentas, restablecer contraseñas, generar enlaces manuales de recuperación, gestionar copias de seguridad y crear o activar sprints, todo desde la web y sin tocar SQL. Su cuenta debe tener activada la **autenticación en dos pasos (MFA)** para entrar en Administración.
 
 ### 3.3. Personas visitantes, familias o responsables del centro
 
@@ -84,11 +85,16 @@ Los responsables del centro o las familias pueden así valorar el enfoque didác
 
 1. Abre en el navegador la dirección que te haya facilitado el centro. Por ejemplo, en una instalación local o de prueba: `http://localhost:8080/simuladordiaadiatrabajodeveloper/`.
 2. En la portada, elige **Entrar como alumno** o **Entrar como docente**.
-3. Escribe tu correo y tu contraseña. La cuenta te la facilita el profesorado o la persona superadministradora; no hay auto-registro ni recuperación de contraseña por correo. En una instalación local de demostración, la pantalla de acceso muestra además unas cuentas de ejemplo que no aparecen en producción.
-4. Si quieres cambiar el idioma, usa el selector **CA · ES · EN** situado en la cabecera. El idioma elegido se recuerda en el navegador.
-5. Pulsa **Iniciar sesión**.
+3. Escribe tu correo y tu contraseña. La cuenta puede crearla la persona superadministradora o solicitarla tú mismo desde el enlace **Crear una cuenta** (el alta queda pendiente hasta que la apruebe el profesorado). En una instalación local de demostración, la pantalla de acceso muestra además unas cuentas de ejemplo que no aparecen en producción.
+4. Si tu cuenta tiene activada la **autenticación en dos pasos**, aparecerá un segundo campo para escribir el código de 6 dígitos de tu app de autenticación o uno de tus códigos de recuperación.
+5. Si quieres cambiar el idioma, usa el selector **CA · ES · EN** situado en la cabecera. El idioma elegido se recuerda en el navegador.
+6. Pulsa **Iniciar sesión**.
 
 Si los datos no son correctos, la página muestra un aviso claro sin indicar qué campo ha fallado. Tras varios intentos fallidos, el acceso se bloquea temporalmente por seguridad.
+
+**¿Olvidaste la contraseña?** Pulsa **He olvidado mi contraseña** en la pantalla de acceso e indica tu correo. Si el centro tiene configurado el envío de correo, recibirás un enlace para elegir una contraseña nueva; el enlace caduca (1 hora por defecto) y solo puede usarse una vez. Si no configuras correo o no te llega, pide al profesorado o a la persona superadministradora que te genere un enlace de recuperación desde **Administración**. Por seguridad, la página siempre responde lo mismo, exista o no ese correo.
+
+**¿Quieres solicitar una cuenta?** En la pantalla de acceso pulsa **Crear una cuenta** y rellena nombre, correo y contraseña (dos veces, mínimo 10 caracteres). Verás un mensaje de que la solicitud se ha enviado; no tendrás acceso hasta que el superadministrador la apruebe.
 
 ### 4.2. La guía paso a paso (asistente)
 
@@ -106,17 +112,18 @@ La primera vez que entras al panel se abre sola una tarjeta de ayuda en la esqui
 
 ### 4.3. Conocer el panel
 
-Al entrar verás una cabecera con el nombre del proyecto, tu nombre, tu rol, el selector de idioma, el botón **Guía**, el botón **Práctica** y el botón para cerrar sesión. Debajo hay una barra de navegación con siete secciones:
+Al entrar verás una cabecera con el nombre del proyecto, tu nombre, tu rol, el selector de idioma, el botón **Guía**, el botón **Práctica** y el botón para cerrar sesión. Debajo hay una barra de navegación con ocho secciones:
 
 1. **Resumen**: tu perfil, el sprint activo, el estado del equipo y el siguiente paso recomendado.
 2. **Tablero**: las tareas organizadas por estado (Backlog, Por hacer, En curso, En revisión, Bloqueado y Hecho).
 3. **Standup diario**: el formulario para contar qué hiciste ayer, qué harás hoy y si algo te bloquea.
 4. **Commits y PRs**: donde se registra una rama, se guarda un commit local y se abre una Pull Request.
 5. **Chat del equipo**: mensajes organizados por canal (General, Frontend, Backend, QA y Random).
-6. **Equipo y modo**: quién está en el equipo, qué rol tiene y cómo se trabaja (modo guiado o libre).
-7. **Cierre de jornada**: la lista de comprobación final antes de cerrar el día.
+6. **Equipo y modo**: quién está en el equipo, qué rol tiene, cómo se trabaja (modo guiado o libre) y la **autenticación en dos pasos** de tu cuenta.
+7. **Videollamada**: la sala de vídeo y audio del equipo (apartado 4.12).
+8. **Cierre de jornada**: la lista de comprobación final antes de cerrar el día.
 
-Las cuentas con rol de superadministrador ven además una octava sección, **Administración**, explicada en el apartado 4.11.
+Las cuentas con rol de superadministrador ven además una novena sección, **Administración**, explicada en el apartado 4.11.
 
 ### 4.4. Modo guiado: la ruta recomendada
 
@@ -186,7 +193,7 @@ Al pulsarlo se abre un diálogo que explica lo que va a ocurrir y pide una confi
 - Las sesiones abiertas del resto de usuarios se cierran: el alumnado (y cualquier otra persona conectada) tendrá que volver a iniciar sesión. Tú conservas tu sesión si tu cuenta sigue existiendo en el estado restaurado; si no existe, también se cierra la tuya y tendrás que entrar con una cuenta válida.
 - El resultado queda anotado en el registro del servidor para saber quién lo hizo y qué copia se creó.
 
-Hay que marcar la casilla de confirmación para habilitar el botón de reinicio. La lista de avisos indica dónde se guardará la copia, que se perderán los datos actuales y que el resto de usuarios tendrá que volver a iniciar sesión. Se puede cerrar sin hacer nada con **Cancelar**, con la `X` o con la tecla `Esc`. Al terminar correctamente se muestra el nombre del archivo de copia para poder localizarlo si hace falta restaurar un estado anterior; restaurar una copia requiere importarla con herramientas de administración de la base de datos (por ejemplo, phpMyAdmin), no se hace desde el panel.
+Hay que marcar la casilla de confirmación para habilitar el botón de reinicio. La lista de avisos indica dónde se guardará la copia, que se perderán los datos actuales y que el resto de usuarios tendrá que volver a iniciar sesión. Se puede cerrar sin hacer nada con **Cancelar**, con la `X` o con la tecla `Esc`. Al terminar correctamente se muestra el nombre del archivo de copia para poder localizarlo si hace falta restaurar un estado anterior; restaurar una copia puede hacerse desde **Administración → Copias de seguridad** (si eres superadministrador y la copia es accesible para la web) o importarla con herramientas de administración de la base de datos (por ejemplo, phpMyAdmin).
 
 En un aula, una rutina recomendable es reiniciar entre grupos y guardar las copias fuera de la carpeta pública o descargarlas por un canal administrativo seguro, ya que pueden contener correos y datos del alumnado.
 
@@ -201,15 +208,41 @@ Desde **Administración** se gestiona el aula completa sin tocar la base de dato
 - **Eliminar una cuenta**: el botón pide una confirmación en dos pasos (primer clic para confirmar y un segundo clic antes de 6 segundos). Al eliminar una cuenta se borran también sus datos asociados según el esquema (standups, mensajes, commits propios, etc.), así que conviene usarlo solo cuando la cuenta no deba conservar historia.
 - **Crear un sprint**: nombre, objetivo, fechas de inicio y fin coherentes (el fin no puede ser anterior al inicio) y estado inicial planificado, activo o cerrado. Si se marca como activo, el sprint activo anterior pasa a cerrado.
 - **Activar un sprint existente**: solo puede haber un sprint activo a la vez; al activar uno, el anterior se cierra automáticamente. Los sprints cerrados se conservan como histórico.
+- **Solicitudes de alta**: las personas que se registran desde la pantalla pública aparecen como solicitudes pendientes; puedes aprobarlas eligiendo rol y modo, o rechazarlas.
+- **Enlace manual de recuperación**: si el correo no está configurado o alguien no recibe el mensaje, genera un enlace de un solo uso para otra cuenta y entrégaselo por un canal seguro; caduca en una hora por defecto y al usarlo se cierran las sesiones anteriores de esa persona.
+- **Copias de seguridad**: lista las copias disponibles, permite borrar una copia con confirmación y **restaurarla** con doble confirmación. Antes de restaurar se guarda automáticamente una copia del estado actual; al terminar se cierran las sesiones del resto de usuarios.
 
 Protecciones pensadas para evitar errores graves:
 
 - Nadie puede quitarse a sí mismo el papel de superadministrador ni eliminar su propia cuenta desde el panel.
 - No se puede dejar el sistema sin ningún superadministrador: si solo queda uno, no se puede degradar ni eliminar.
 - Una cuenta de alumnado no puede ser superadministradora.
-- Todas las acciones quedan anotadas en el registro del servidor (quién crea, edita, restablece contraseñas, elimina o activa sprints), sin guardar contraseñas.
+- El superadministrador debe tener activada la **autenticación en dos pasos** para entrar en **Administración**; si no, puede iniciar sesión pero solo ve el panel normal hasta activarla en **Equipo y modo**.
+- Todas las acciones quedan anotadas en el registro del servidor (quién crea, edita, restablece contraseñas, aprueba solicitudes, restaura copias, elimina o activa sprints), sin guardar contraseñas.
 
-Recomendaciones de uso: ten siempre al menos dos cuentas docentes superadministradoras de confianza o guarda bien la contraseña de la única, porque no hay recuperación automática por correo. Si un docente olvida su contraseña, otro superadministrador puede restablecérsela desde **Administración**; si la olvida el único superadministrador, habrá que recuperar el acceso con ayuda técnica sobre la base de datos.
+Recomendaciones de uso: ten siempre al menos dos cuentas docentes superadministradoras de confianza y guarda bien sus contraseñas y códigos de recuperación. Si un docente olvida su contraseña, otro superadministrador puede restablecérsela desde **Administración** o generarle un enlace de recuperación (también puede usar **He olvidado mi contraseña** si el centro envía correo). Si la olvida el único superadministrador, habrá que recuperar el acceso con ayuda técnica sobre la base de datos.
+
+### 4.12. Videollamada del equipo
+
+La sección **Videollamada** permite hablar y verse por vídeo con los demás miembros conectados, sin instalar programas:
+
+- Pulsa **Entrar en la llamada**. El navegador pedirá permiso para usar la cámara y el micrófono; si lo deniegas o el equipo no tiene dispositivos, verás un aviso claro y podrás seguir usando el resto del panel.
+- Verás tu propia imagen, la lista de participantes conectados y los botones para **silenciar o activar el micrófono** y **detener o activar la cámara**. La función de silenciar solo silencia tu micrófono para los demás; la cámara detenida no envía imagen.
+- La conexión es directa entre navegadores (P2P): la imagen y el sonido no pasan por servidor de grabación. Cuantos más participantes haya, más ancho de banda de subida consume cada equipo. No se graba nada.
+- Al pulsar **Salir de la llamada** se liberan la cámara y el micrófono y desapareces de la lista de participantes. Si cierras el navegador o pierdes la conexión, también desapareces al cabo de unos segundos.
+- Necesita una conexión segura (HTTPS); en una instalación local de prueba funciona en `http://localhost`. Si el aula está en una red muy restrictiva puede que la llamada no conecte: la persona responsable técnica puede añadir un servidor TURN en la configuración.
+
+### 4.13. Autenticación en dos pasos (MFA) y códigos de recuperación
+
+Cualquier persona puede reforzar su cuenta con un segundo factor:
+
+1. Entra en **Equipo y modo**, sección **Autenticación en dos pasos**, y pulsa **Activar**.
+2. La página muestra una clave y un enlace `otpauth://` para añadir la cuenta a una app de autenticación (por ejemplo, una app TOTP de tu teléfono o escritorio).
+3. Escribe el código de 6 dígitos que genera la app y confirma.
+4. La aplicación muestra **10 códigos de recuperación** de un solo uso. Anótalos o guárdalos en un lugar seguro: son la única forma de entrar si pierdes el dispositivo. No se volverán a mostrar.
+5. Si quieres desactivar el MFA, introduce tu contraseña y un código actual de la app o uno de recuperación. El superadministrador no puede desactivar el MFA mientras siga teniendo ese rol.
+
+En el acceso, tras escribir correo y contraseña, se pide el código de 6 dígitos o un código de recuperación. Un mismo código TOTP no puede usarse dos veces. Si pierdes los códigos de recuperación y el dispositivo, pide al superadministrador que restablezca tu acceso.
 
 ## 5. Roles del equipo
 
@@ -248,13 +281,19 @@ Los roles son orientativos y rotativos: lo importante es practicar la colaboraci
 No. Solo un navegador actualizado. El centro o quien administre la instalación se encarga de que la web esté disponible.
 
 **¿Dónde consigo mi usuario y mi contraseña?**
-Los facilita el profesorado o la persona superadministradora, que crea las cuentas desde la pestaña **Administración** del panel. No hay auto-registro ni recuperación de contraseña por correo: si olvidas la contraseña, pide a un docente o superadministrador que te la restablezca. En una instalación local de demostración existen cuentas de ejemplo que aparecen en la propia pantalla de acceso; no aparecen en producción y no deben usarse en un entorno real.
+Te las facilita el profesorado o la persona superadministradora, que crea las cuentas desde la pestaña **Administración** del panel, o bien las eliges tú al enviar una solicitud de alta desde **Crear una cuenta** (la cuenta no funciona hasta que el superadministrador la aprueba). En una instalación local de demostración existen cuentas de ejemplo que aparecen en la propia pantalla de acceso; no aparecen en producción y no deben usarse en un entorno real.
 
 **¿Olvidé mi contraseña, qué hago?**
-Pide a tu docente o a la persona superadministradora que te asigne una nueva desde **Administración**. Al cambiarla, tu sesión anterior se cierra y tendrás que entrar con la contraseña nueva. No se envía ningún correo automático.
+Usa **He olvidado mi contraseña** en la pantalla de acceso. Si el centro tiene configurado el envío de correo, recibirás un enlace de un solo uso para elegir una contraseña nueva; caduca en una hora por defecto y al cambiarla se cierran tus sesiones anteriores. Si no llega el correo, pide a tu docente o a la persona superadministradora que te genere un enlace manual desde **Administración** o te asigne una nueva.
 
 **¿Puedo registrarme yo solo?**
-No. Las cuentas las crea el profesorado o la persona superadministradora para evitar que entren personas ajenas al aula.
+Puedes **solicitar** una cuenta desde la pantalla de acceso, pero no tendrás acceso hasta que el profesorado o la persona superadministradora apruebe la solicitud. Así se evita que entren personas ajenas al aula.
+
+**¿Qué es el código de 6 dígitos que me pide al entrar?**
+Es la **autenticación en dos pasos (MFA)**, opcional para el alumnado y obligatoria para el superadministrador. Si la activaste, necesitas una app de autenticación o uno de los códigos de recuperación que se muestran al activarla. Puedes activarla o desactivarla desde **Equipo y modo**.
+
+**¿La videollamada graba mi imagen o mi voz?**
+No. La llamada es directa entre los navegadores de los participantes y no pasa por ningún servidor de grabación. Solo se comparte audio y vídeo mientras estás dentro de la llamada; al salir se apagan la cámara y el micrófono. Necesitas dar permiso al navegador y que la web esté en HTTPS (o `localhost`).
 
 **¿Cómo se instala el simulador por primera vez?**
 La persona responsable técnica lo instala una sola vez desde un asistente web protegido con un token secreto. Ese asistente crea las tablas, la primera cuenta docente superadministradora y el sprint inicial, y después se bloquea solo. El resto de cuentas se crean desde la pestaña **Administración** o mediante las herramientas de administración de la base de datos. Los detalles técnicos están en `DESPLIEGUE.md`.
@@ -295,13 +334,15 @@ Solo el profesorado, siempre que la instalación tenga el reinicio habilitado (e
 ## 8. Seguridad y buen uso
 
 - No compartas tu contraseña ni la escribas delante de otras personas.
-- La cuenta de **superadministrador** tiene privilegios para crear, modificar y eliminar cuentas y sprints: úsala solo la persona responsable de confianza, con una contraseña larga y única, y no la uses para el trabajo diario del aula si existe otra cuenta docente.
-- Si eres superadministrador, mantén al menos dos cuentas docentes superadministradoras de confianza o guarda muy bien la contraseña: no hay recuperación automática por correo.
+- La cuenta de **superadministrador** tiene privilegios para crear, modificar y eliminar cuentas, aprobar solicitudes, restaurar copias y gestionar sprints: úsala solo la persona responsable de confianza, con una contraseña larga y única, y no la uses para el trabajo diario del aula si existe otra cuenta docente.
+- Activa la **autenticación en dos pasos** si tu cuenta es superadministradora (es obligatoria para entrar en Administración) y guarda los códigos de recuperación en lugar seguro. Si eres superadministrador, mantén al menos dos cuentas docentes superadministradoras de confianza.
+- Los enlaces de recuperación de contraseña son de un solo uso y caducan: no los reenvíes por canales públicos.
+- Si restauras una copia de seguridad, ten en cuenta que se pierden los cambios posteriores a esa copia: por eso la restauración pide una doble confirmación y guarda antes una copia del estado actual.
 - Cierra sesión al terminar, especialmente en ordenadores compartidos.
 - Los mensajes del chat y los textos de los tickets los ve el equipo y el profesorado: evita incluir datos personales innecesarios.
 - Las cuentas de demostración son solo para pruebas locales. En un entorno real deben utilizarse cuentas propias con contraseñas robustas; en producción la pantalla de acceso oculta la tabla de cuentas demo.
-- Si eres docente, antes de **Reiniciar la base de datos** asegúrate de que no hay trabajo del grupo pendiente de guardar: la copia de seguridad previa permite recuperarlo si la conservas y la importas con herramientas de administración, pero el reinicio borra los datos de la aplicación del simulador y cierra las sesiones del alumnado.
-- Las copias de seguridad de la base de datos contienen datos personales del alumnado: no las compartas ni las dejes en equipos públicos.
+- Si eres docente, antes de **Reiniciar la base de datos** asegúrate de que no hay trabajo del grupo pendiente de guardar: la copia de seguridad previa permite recuperarlo si la conservas (puedes restaurarla desde **Administración** si eres superadministrador o importarla con herramientas de administración), pero el reinicio borra los datos de la aplicación del simulador y cierra las sesiones del alumnado.
+- Las copias de seguridad de la base de datos contienen datos personales del alumnado: no las compartas ni las dejes en equipos públicos. El centro puede programarlas automáticamente y decidir cuántas conserva.
 
 ## 9. Créditos y licencia
 

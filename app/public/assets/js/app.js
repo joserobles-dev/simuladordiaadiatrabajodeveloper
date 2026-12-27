@@ -42,10 +42,31 @@
             open: false,
             busy: false,
             trigger: null
+        },
+        mfa: {
+            setup: null,
+            recoveryCodes: []
+        },
+        adminReset: null,
+        call: {
+            active: false,
+            peerId: null,
+            after: 0,
+            timer: null,
+            pollBusy: false,
+            pollIntervalMs: 1500,
+            iceServers: [],
+            localStream: null,
+            peers: {},
+            names: {},
+            present: [],
+            micEnabled: true,
+            camEnabled: true,
+            sendChain: Promise.resolve()
         }
     };
 
-    var VIEWS = ['resumen', 'tablero', 'standup', 'commits', 'chat', 'equipo', 'cierre', 'admin'];
+    var VIEWS = ['resumen', 'tablero', 'standup', 'commits', 'chat', 'equipo', 'llamada', 'cierre', 'admin'];
     var VIEW_TITLES = {
         resumen: 'nav.resumen',
         tablero: 'nav.tablero',
@@ -53,6 +74,7 @@
         commits: 'nav.commits',
         chat: 'nav.chat',
         equipo: 'nav.equipo',
+        llamada: 'nav.llamada',
         cierre: 'nav.cierre',
         admin: 'nav.admin'
     };
@@ -313,8 +335,11 @@
 
     function activateView(view, moveFocus) {
         if (VIEWS.indexOf(view) === -1) view = 'resumen';
-        if (view === 'admin' && state.data && !(state.data.user && Number(state.data.user.is_superadmin) === 1)) {
+        if (view === 'admin' && state.data && !(state.data.user && Number(state.data.user.is_superadmin) === 1 && !state.data.user.mfa_setup_required)) {
             view = 'resumen';
+        }
+        if (state.view === 'llamada' && view !== 'llamada' && state.call.active) {
+            stopCall(true, false);
         }
         state.view = view;
 
@@ -392,6 +417,7 @@
         renderCommits();
         renderPullRequests();
         renderOwnMode();
+        renderMfa();
         renderTeam();
         renderCloseDay();
         renderAdmin();
@@ -813,6 +839,58 @@
         verifyTrainingOutcome();
     }
 
+    /* ---------- Verificacion en dos pasos (MFA) ---------- */
+
+    function renderMfa() {
+        if (!state.data || !state.data.user) return;
+        var user = state.data.user;
+        var enabled = Number(user.totp_enabled) === 1;
+        var setupRequired = Boolean(user.mfa_setup_required);
+        var isSuperadmin = Number(user.is_superadmin) === 1;
+
+        var stateLabel = byId('mfaState');
+        if (stateLabel) {
+            stateLabel.textContent = enabled
+                ? tr('mfa.state_enabled')
+                : (setupRequired ? tr('mfa.state_required') : tr('mfa.state_disabled'));
+        }
+
+        var startArea = byId('mfaStartArea');
+        var setupArea = byId('mfaSetupArea');
+        var recoveryArea = byId('mfaRecoveryArea');
+        var disableArea = byId('mfaDisableArea');
+        var setup = state.mfa.setup;
+        var hasRecovery = state.mfa.recoveryCodes.length > 0;
+
+        if (startArea) startArea.hidden = enabled || Boolean(setup) || hasRecovery;
+        if (setupArea) setupArea.hidden = !setup;
+        if (recoveryArea) recoveryArea.hidden = !hasRecovery;
+        if (disableArea) disableArea.hidden = !enabled || hasRecovery;
+
+        if (setup) {
+            var secret = byId('mfaSecret');
+            var uri = byId('mfaUri');
+            if (secret) secret.textContent = setup.secret || '';
+            if (uri) uri.textContent = setup.otpauth_uri || '';
+            var confirmCode = byId('mfaConfirmCode');
+            if (confirmCode) confirmCode.value = '';
+        }
+
+        var codesList = byId('mfaRecoveryCodes');
+        if (codesList) {
+            clear(codesList);
+            state.mfa.recoveryCodes.forEach(function (code) {
+                codesList.append(el('li', { class: 'recovery-code mono' }, code));
+            });
+        }
+
+        var disableForm = byId('mfaDisableForm');
+        var superadminNote = byId('mfaSuperadminNote');
+        var canDisable = enabled && !isSuperadmin;
+        if (disableForm) disableForm.hidden = !canDisable;
+        if (superadminNote) superadminNote.hidden = !(enabled && isSuperadmin);
+    }
+
     /* ---------- Equipo y modo ---------- */
 
     function renderOwnMode() {
@@ -999,6 +1077,19 @@
 
     /* ---------- Administracio (superadmin) ---------- */
 
+    function formatBytes(value) {
+        var bytes = Number(value) || 0;
+        if (bytes < 1024) return bytes + ' B';
+        var units = ['KB', 'MB', 'GB'];
+        var amount = bytes / 1024;
+        var index = 0;
+        while (amount >= 1024 && index < units.length - 1) {
+            amount /= 1024;
+            index++;
+        }
+        return (Math.round(amount * 10) / 10).toLocaleString(I18n.bcp47 || 'ca-ES') + ' ' + units[index];
+    }
+
     function renderAdmin() {
         var usersRoot = byId('adminUsers');
         var sprintsRoot = byId('adminSprints');
@@ -1009,9 +1100,11 @@
         var data = state.data;
         var admin = data && data.admin && typeof data.admin === 'object'
             ? data.admin
-            : { users: [], sprints: [] };
+            : { users: [], sprints: [], registration_requests: [], backups: [] };
         var users = Array.isArray(admin.users) ? admin.users : [];
         var sprints = Array.isArray(admin.sprints) ? admin.sprints : [];
+        var requests = Array.isArray(admin.registration_requests) ? admin.registration_requests : [];
+        var backups = Array.isArray(admin.backups) ? admin.backups : [];
 
         if (users.length === 0) {
             usersRoot.append(emptyMessage(tr('admin.no_users')));
@@ -1028,6 +1121,165 @@
                 sprintsRoot.append(renderAdminSprint(sprint));
             });
         }
+
+        var requestsRoot = byId('adminRequests');
+        if (requestsRoot) {
+            clear(requestsRoot);
+            if (requests.length === 0) {
+                requestsRoot.append(emptyMessage(tr('admin.no_requests')));
+            } else {
+                requests.forEach(function (item) {
+                    requestsRoot.append(renderAdminRequest(item));
+                });
+            }
+        }
+
+        var backupsRoot = byId('adminBackups');
+        if (backupsRoot) {
+            clear(backupsRoot);
+            if (backups.length === 0) {
+                backupsRoot.append(emptyMessage(tr('admin.no_backups')));
+            } else {
+                backups.forEach(function (item, index) {
+                    backupsRoot.append(renderAdminBackup(item, index));
+                });
+            }
+        }
+
+        var mailStatus = byId('adminMailStatus');
+        if (mailStatus) {
+            mailStatus.textContent = admin.mail_configured
+                ? tr('admin.mail_configured')
+                : tr('admin.mail_not_configured');
+        }
+
+        var resetResult = byId('adminResetResult');
+        var resetLink = byId('adminResetLink');
+        var resetMeta = byId('adminResetMeta');
+        if (resetResult && resetLink && resetMeta) {
+            var reset = state.adminReset;
+            resetResult.hidden = !reset;
+            if (reset) {
+                resetLink.textContent = reset.link || '';
+                resetMeta.textContent = tr('admin.reset_link_meta', {
+                    email: reset.email || '',
+                    expires: reset.expires_at || ''
+                });
+            } else {
+                resetLink.textContent = '';
+                resetMeta.textContent = '';
+            }
+        }
+    }
+
+    function renderAdminRequest(item) {
+        var roleId = 'admin-request-role-' + item.id;
+        var modeId = 'admin-request-mode-' + item.id;
+        var roleSelect = el('select', { id: roleId, name: 'sprint_role' },
+            el('option', { value: 'teacher' }, roleLabel('teacher')),
+            el('option', { value: 'product_owner' }, roleLabel('product_owner')),
+            el('option', { value: 'tech_lead' }, roleLabel('tech_lead')),
+            el('option', { value: 'frontend' }, roleLabel('frontend')),
+            el('option', { value: 'backend' }, roleLabel('backend')),
+            el('option', { value: 'qa' }, roleLabel('qa'))
+        );
+        roleSelect.value = 'frontend';
+        var modeSelect = el('select', { id: modeId, name: 'learning_mode' },
+            el('option', { value: 'guided' }, tr('mode.guided_short')),
+            el('option', { value: 'free' }, tr('mode.free_short'))
+        );
+        modeSelect.value = 'guided';
+
+        return el('article', { class: 'item admin-item admin-request-item' },
+            el('div', { class: 'item-head' },
+                el('h4', { class: 'item-title' }, item.name || ''),
+                el('span', { class: 'badge badge-soft' }, tr('admin.request_pending')),
+                el('span', { class: 'item-meta' }, item.email || ''),
+                el('span', { class: 'item-meta' }, tr('admin.request_created', {
+                    date: formatDateTime(item.created_at)
+                }))
+            ),
+            el('form', {
+                class: 'admin-request-form form-grid',
+                'data-request-id': item.id,
+                'aria-label': tr('admin.request_form_aria', { name: item.name || '' })
+            },
+                el('div', { class: 'field' },
+                    el('label', { for: roleId }, tr('admin.role')),
+                    roleSelect
+                ),
+                el('div', { class: 'field' },
+                    el('label', { for: modeId }, tr('admin.mode')),
+                    modeSelect
+                ),
+                el('div', { class: 'admin-form-actions field-wide' },
+                    el('button', { type: 'submit', class: 'btn btn-primary btn-small' }, tr('admin.approve_request')),
+                    el('button', {
+                        type: 'button',
+                        class: 'btn btn-small btn-danger-outline admin-two-step admin-reject-request',
+                        'data-request-id': item.id,
+                        'data-idle-key': 'admin.reject_request',
+                        'data-confirm-key': 'admin.reject_confirm'
+                    }, tr('admin.reject_request'))
+                )
+            )
+        );
+    }
+
+    function renderAdminBackup(item, index) {
+        var name = String(item.name || '');
+        var checkboxId = 'admin-backup-confirm-' + index;
+        var nameInputId = 'admin-backup-name-' + index;
+
+        var checkInput = el('input', { type: 'checkbox', id: checkboxId, name: 'confirm_restore' });
+        var nameInput = el('input', {
+            type: 'text',
+            id: nameInputId,
+            name: 'confirm_name',
+            autocomplete: 'off',
+            spellcheck: 'false',
+            'aria-describedby': 'adminBackupConfirmHint-' + index
+        });
+        var restoreButton = el('button', {
+            type: 'submit',
+            class: 'btn btn-small btn-danger admin-restore-backup',
+            disabled: true
+        }, tr('admin.restore_button'));
+
+        return el('article', { class: 'item admin-item admin-backup-item' },
+            el('div', { class: 'item-head' },
+                el('h4', { class: 'item-title mono' }, name),
+                el('span', { class: 'item-meta' }, tr('admin.backup_size', { size: formatBytes(item.size) })),
+                el('span', { class: 'item-meta' }, tr('admin.backup_modified', {
+                    date: formatDateTime(item.modified)
+                }))
+            ),
+            el('form', {
+                class: 'admin-restore-form form-grid',
+                'data-backup-name': name,
+                'aria-label': tr('admin.backup_form_aria', { file: name })
+            },
+                el('p', { class: 'form-hint field-wide', id: 'adminBackupConfirmHint-' + index }, tr('admin.restore_help')),
+                el('div', { class: 'field checkbox-field field-wide' },
+                    checkInput,
+                    el('label', { for: checkboxId }, tr('admin.restore_confirm_check'))
+                ),
+                el('div', { class: 'field field-wide' },
+                    el('label', { for: nameInputId }, tr('admin.restore_confirm_name_label')),
+                    nameInput
+                ),
+                el('div', { class: 'admin-form-actions field-wide' },
+                    restoreButton,
+                    el('button', {
+                        type: 'button',
+                        class: 'btn btn-small btn-danger-outline admin-two-step admin-delete-backup',
+                        'data-backup-name': name,
+                        'data-idle-key': 'admin.delete_backup',
+                        'data-confirm-key': 'admin.delete_backup_confirm'
+                    }, tr('admin.delete_backup'))
+                )
+            )
+        );
     }
 
     function renderAdminUser(member, currentUser) {
@@ -1094,6 +1346,12 @@
 
         var actions = el('div', { class: 'admin-form-actions field-wide' },
             el('button', { type: 'submit', class: 'btn btn-primary btn-small' }, tr('admin.save_member')),
+            el('button', {
+                type: 'button',
+                class: 'btn btn-small btn-ghost admin-create-reset',
+                'data-user-id': member.id,
+                'data-user-name': member.name || ''
+            }, tr('admin.create_reset_link')),
             isSelf ? null : el('button', {
                 type: 'button',
                 class: 'btn btn-small btn-danger-outline admin-delete-user',
@@ -1140,6 +1398,7 @@
             el('h4', { class: 'item-title' }, member.name || ''),
             isSelf ? el('span', { class: 'badge badge-soft' }, tr('common.you')) : null,
             Number(member.is_superadmin) === 1 ? el('span', { class: 'badge' }, tr('admin.superadmin_badge')) : null,
+            Number(member.totp_enabled) === 1 ? el('span', { class: 'badge badge-soft' }, tr('admin.mfa_badge')) : null,
             el('span', { class: 'badge badge-soft' }, roleLabel(member.sprint_role)),
             el('span', { class: 'item-meta' }, member.email || '')
         ];
@@ -2778,6 +3037,555 @@
         }
     }
 
+    /* ---------- MFA (activar, confirmar, desactivar) ---------- */
+
+    async function handleMfaStart() {
+        var button = byId('mfaStartButton');
+        await runAction(button, async function () {
+            var response = await window.Api.mfaSetupStart();
+            state.mfa.setup = response.setup || null;
+            state.mfa.recoveryCodes = [];
+            renderMfa();
+            showStatus(response.message || tr('api.mfa_setup_started'));
+            var input = byId('mfaConfirmCode');
+            if (input) {
+                try { input.focus({ preventScroll: false }); } catch (error) { input.focus(); }
+            }
+        });
+    }
+
+    async function handleMfaConfirm(event) {
+        event.preventDefault();
+        var form = event.currentTarget;
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+        var input = byId('mfaConfirmCode');
+        var code = input ? input.value.trim() : '';
+        if (!code) return;
+        var button = form.querySelector('button[type="submit"]');
+        await runAction(button, async function () {
+            var response = await window.Api.mfaSetupConfirm(code);
+            state.mfa.setup = null;
+            state.mfa.recoveryCodes = Array.isArray(response.recovery_codes) ? response.recovery_codes : [];
+            if (state.data && state.data.user) {
+                state.data.user.totp_enabled = 1;
+                state.data.user.mfa_required = true;
+                state.data.user.mfa_setup_required = false;
+            }
+            renderMfa();
+            showStatus(response.message || tr('api.mfa_enabled'));
+            var dismiss = byId('mfaRecoveryDismiss');
+            if (dismiss) {
+                try { dismiss.focus({ preventScroll: false }); } catch (error) { dismiss.focus(); }
+            }
+        });
+    }
+
+    function handleMfaCancelSetup() {
+        state.mfa.setup = null;
+        renderMfa();
+        var start = byId('mfaStartButton');
+        if (start) start.focus();
+    }
+
+    async function handleMfaRecoveryDismiss() {
+        var user = state.data && state.data.user ? state.data.user : null;
+        state.mfa.recoveryCodes = [];
+        renderMfa();
+        if (user && Number(user.is_superadmin) === 1 && !byId('view-admin')) {
+            window.location.reload();
+            return;
+        }
+        var start = byId('mfaStartButton');
+        if (start && !start.hidden) {
+            try { start.focus(); } catch (error) { /* sin foco */ }
+        }
+    }
+
+    async function handleMfaDisable(event) {
+        event.preventDefault();
+        var form = event.currentTarget;
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+        var password = byId('mfaDisablePassword');
+        var code = byId('mfaDisableCode');
+        var button = form.querySelector('button[type="submit"]');
+        await runAction(button, async function () {
+            var response = await window.Api.mfaDisable(
+                password ? password.value : '',
+                code ? code.value.trim() : ''
+            );
+            form.reset();
+            state.mfa.setup = null;
+            state.mfa.recoveryCodes = [];
+            if (state.data && state.data.user) {
+                state.data.user.totp_enabled = 0;
+                state.data.user.mfa_required = false;
+                state.data.user.mfa_setup_required = false;
+            }
+            renderMfa();
+            showStatus(response.message || tr('api.mfa_disabled'));
+        });
+    }
+
+    /* ---------- Videollamada WebRTC P2P (senalizacion por polling) ---------- */
+
+    function callSupported() {
+        return Boolean(
+            typeof window.RTCPeerConnection === 'function'
+            && navigator.mediaDevices
+            && typeof navigator.mediaDevices.getUserMedia === 'function'
+        );
+    }
+
+    function csrfMetaToken() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? (meta.getAttribute('content') || '') : '';
+    }
+
+    function setCallStatus(message) {
+        var status = byId('callStatus');
+        if (status) status.textContent = message || '';
+    }
+
+    function showCallError(message) {
+        var error = byId('callError');
+        if (!error) return;
+        error.textContent = message || '';
+        error.hidden = !message;
+        if (message) {
+            try { error.focus({ preventScroll: true }); } catch (focusError) { error.focus(); }
+        }
+    }
+
+    function renderCallControls() {
+        var active = state.call.active;
+        var join = byId('callJoinButton');
+        var leave = byId('callLeaveButton');
+        var mic = byId('callMicButton');
+        var cam = byId('callCamButton');
+        if (join) join.hidden = active;
+        if (leave) leave.hidden = !active;
+        if (mic) {
+            mic.hidden = !active;
+            mic.setAttribute('aria-pressed', state.call.micEnabled ? 'true' : 'false');
+            mic.textContent = state.call.micEnabled ? tr('call.mic_on') : tr('call.mic_off');
+        }
+        if (cam) {
+            cam.hidden = !active;
+            cam.setAttribute('aria-pressed', state.call.camEnabled ? 'true' : 'false');
+            cam.textContent = state.call.camEnabled ? tr('call.cam_on') : tr('call.cam_off');
+        }
+    }
+
+    function callRemotePeers() {
+        return (state.call.present || []).filter(function (id) { return id !== state.call.peerId; });
+    }
+
+    function renderCallPeers() {
+        var list = byId('callPeers');
+        var noPeers = byId('callNoPeers');
+        var remotes = callRemotePeers();
+        if (noPeers) noPeers.hidden = !state.call.active || remotes.length > 0;
+        if (!list) return;
+        clear(list);
+        remotes.forEach(function (peerId) {
+            list.append(el('li', { class: 'item call-peer' },
+                el('span', { class: 'item-title' }, state.call.names[peerId] || tr('call.peer_unknown'))
+            ));
+        });
+    }
+
+    function removeRemoteTile(peerId) {
+        var grid = byId('callRemoteVideos');
+        if (!grid) return;
+        var tile = grid.querySelector('.call-remote-tile[data-peer-id="' + peerId + '"]');
+        if (!tile) return;
+        var video = tile.querySelector('video');
+        if (video) video.srcObject = null;
+        tile.remove();
+    }
+
+    function ensureRemoteTile(peerId) {
+        var grid = byId('callRemoteVideos');
+        if (!grid) return null;
+        var existing = grid.querySelector('.call-remote-tile[data-peer-id="' + peerId + '"]');
+        if (existing) return existing;
+        var name = state.call.names[peerId] || tr('call.peer_unknown');
+        var video = el('video', {
+            class: 'call-video',
+            autoplay: true,
+            playsinline: true,
+            'aria-label': tr('call.remote_video_aria', { name: name })
+        });
+        video.muted = false;
+        var tile = el('div', { class: 'call-remote-tile', 'data-peer-id': peerId },
+            video,
+            el('p', { class: 'call-peer-name' }, name)
+        );
+        grid.append(tile);
+        return tile;
+    }
+
+    function closeCallPeer(peerId) {
+        var entry = state.call.peers[peerId];
+        if (entry && entry.pc) {
+            try {
+                entry.pc.onicecandidate = null;
+                entry.pc.ontrack = null;
+                entry.pc.onconnectionstatechange = null;
+                entry.pc.close();
+            } catch (error) { /* ya cerrada */ }
+        }
+        delete state.call.peers[peerId];
+        removeRemoteTile(peerId);
+    }
+
+    function queueCallSignal(toPeer, kind, payload) {
+        state.call.sendChain = state.call.sendChain.then(function () {
+            if (!state.call.active || !state.call.peerId) return null;
+            return window.Api.webrtcSignal({
+                peer_id: state.call.peerId,
+                to_peer: toPeer,
+                kind: kind,
+                payload: payload
+            });
+        }).catch(function (error) {
+            if (error && error.name === 'ApiError' && error.status === 401) {
+                handleError(error);
+                stopCall(false, false);
+                return;
+            }
+            if (state.call.active) {
+                showCallError(error && error.message ? error.message : tr('call.error_signal'));
+            }
+        });
+    }
+
+    function createCallPeer(peerId) {
+        if (state.call.peers[peerId]) return state.call.peers[peerId];
+        var pc = new window.RTCPeerConnection({ iceServers: state.call.iceServers || [] });
+        var entry = { pc: pc, pendingCandidates: [], remoteSet: false, makingOffer: false };
+        state.call.peers[peerId] = entry;
+        if (state.call.localStream) {
+            state.call.localStream.getTracks().forEach(function (track) {
+                try { pc.addTrack(track, state.call.localStream); } catch (error) { /* pista no compatible */ }
+            });
+        }
+        pc.onicecandidate = function (event) {
+            if (!event.candidate) return;
+            var candidate = typeof event.candidate.toJSON === 'function'
+                ? event.candidate.toJSON()
+                : { candidate: event.candidate.candidate, sdpMid: event.candidate.sdpMid, sdpMLineIndex: event.candidate.sdpMLineIndex };
+            queueCallSignal(peerId, 'ice', { candidate: candidate });
+        };
+        pc.ontrack = function (event) {
+            var stream = (event.streams && event.streams[0]) ? event.streams[0] : null;
+            if (!stream) {
+                if (!entry.remoteStream) entry.remoteStream = new window.MediaStream();
+                stream = entry.remoteStream;
+                try { stream.addTrack(event.track); } catch (error) { /* ya agregada */ }
+            }
+            entry.remoteStream = stream;
+            ensureRemoteTile(peerId);
+            var grid = byId('callRemoteVideos');
+            var tile = grid ? grid.querySelector('.call-remote-tile[data-peer-id="' + peerId + '"]') : null;
+            var video = tile ? tile.querySelector('video') : null;
+            if (video) {
+                video.srcObject = stream;
+                var attempt = video.play();
+                if (attempt && typeof attempt.catch === 'function') attempt.catch(function () { /* autoplay */ });
+            }
+            setCallStatus(tr('call.status_connected', {
+                name: state.call.names[peerId] || tr('call.peer_unknown')
+            }));
+        };
+        pc.onconnectionstatechange = function () {
+            if (!state.call.active) return;
+            if (pc.connectionState === 'connected') {
+                setCallStatus(tr('call.status_connected', {
+                    name: state.call.names[peerId] || tr('call.peer_unknown')
+                }));
+            } else if (pc.connectionState === 'failed') {
+                showCallError(tr('call.error_peer_failed', {
+                    name: state.call.names[peerId] || tr('call.peer_unknown')
+                }));
+                closeCallPeer(peerId);
+            }
+        };
+        return entry;
+    }
+
+    async function flushPendingCandidates(entry) {
+        var pending = entry.pendingCandidates.slice();
+        entry.pendingCandidates = [];
+        for (var i = 0; i < pending.length; i++) {
+            try { await entry.pc.addIceCandidate(pending[i]); } catch (error) { /* candidata obsoleta */ }
+        }
+    }
+
+    async function makeCallOffer(peerId) {
+        var entry = createCallPeer(peerId);
+        if (entry.makingOffer || entry.pc.signalingState !== 'stable') return;
+        entry.makingOffer = true;
+        try {
+            var offer = await entry.pc.createOffer();
+            await entry.pc.setLocalDescription(offer);
+            entry.makingOffer = false;
+            queueCallSignal(peerId, 'offer', {
+                type: entry.pc.localDescription.type,
+                sdp: entry.pc.localDescription.sdp
+            });
+        } catch (error) {
+            entry.makingOffer = false;
+            if (state.call.active) showCallError(tr('call.error_offer'));
+        }
+    }
+
+    async function handleCallSignal(signal) {
+        var fromPeer = String(signal.from_peer || '');
+        var kind = String(signal.kind || '');
+        var payload = signal.payload;
+        if (!fromPeer || !payload) return;
+
+        if (kind === 'offer') {
+            var offerEntry = createCallPeer(fromPeer);
+            if (offerEntry.pc.signalingState !== 'stable') return;
+            await offerEntry.pc.setRemoteDescription(payload);
+            offerEntry.remoteSet = true;
+            await flushPendingCandidates(offerEntry);
+            var answer = await offerEntry.pc.createAnswer();
+            await offerEntry.pc.setLocalDescription(answer);
+            queueCallSignal(fromPeer, 'answer', {
+                type: offerEntry.pc.localDescription.type,
+                sdp: offerEntry.pc.localDescription.sdp
+            });
+            return;
+        }
+
+        if (kind === 'answer') {
+            var answerEntry = state.call.peers[fromPeer];
+            if (!answerEntry || answerEntry.pc.signalingState !== 'have-local-offer') return;
+            await answerEntry.pc.setRemoteDescription(payload);
+            answerEntry.remoteSet = true;
+            await flushPendingCandidates(answerEntry);
+            return;
+        }
+
+        if (kind === 'ice') {
+            var candidate = payload.candidate;
+            if (!candidate) return;
+            var iceEntry = state.call.peers[fromPeer] || createCallPeer(fromPeer);
+            if (iceEntry.remoteSet && iceEntry.pc.remoteDescription) {
+                try { await iceEntry.pc.addIceCandidate(candidate); } catch (error) { /* candidata obsoleta */ }
+            } else {
+                iceEntry.pendingCandidates.push(candidate);
+            }
+        }
+    }
+
+    function scheduleCallPoll(delay) {
+        if (!state.call.active) return;
+        window.clearTimeout(state.call.timer);
+        state.call.timer = window.setTimeout(pollCall, typeof delay === 'number' ? delay : state.call.pollIntervalMs);
+    }
+
+    async function pollCall() {
+        if (!state.call.active || !state.call.peerId) return;
+        state.call.timer = null;
+        if (state.call.pollBusy) {
+            scheduleCallPoll();
+            return;
+        }
+        state.call.pollBusy = true;
+        try {
+            var data = await window.Api.webrtcPoll(state.call.peerId, state.call.after);
+            if (!state.call.active) return;
+            state.call.after = Number(data.next_after) || state.call.after;
+            var peers = Array.isArray(data.peers) ? data.peers : [];
+            state.call.present = peers.map(function (peer) { return String(peer.peer_id); });
+            peers.forEach(function (peer) {
+                state.call.names[peer.peer_id] = peer.display_name;
+            });
+            Object.keys(state.call.peers).forEach(function (peerId) {
+                if (state.call.present.indexOf(peerId) === -1) {
+                    closeCallPeer(peerId);
+                }
+            });
+            peers.forEach(function (peer) {
+                if (String(state.call.peerId) < String(peer.peer_id) && !state.call.peers[peer.peer_id]) {
+                    makeCallOffer(peer.peer_id);
+                }
+            });
+            renderCallPeers();
+            var signals = Array.isArray(data.signals) ? data.signals : [];
+            for (var i = 0; i < signals.length; i++) {
+                await handleCallSignal(signals[i]);
+            }
+        } catch (error) {
+            if (!state.call.active) return;
+            if (error && error.name === 'ApiError' && error.status === 401) {
+                handleError(error);
+                stopCall(false, false);
+                return;
+            }
+            if (error && error.name === 'ApiError' && (error.status === 403 || error.status === 409)) {
+                showCallError(error.message || tr('call.error_connection'));
+                stopCall(false, false);
+                return;
+            }
+            setCallStatus(tr('call.status_reconnecting'));
+        } finally {
+            state.call.pollBusy = false;
+            if (state.call.active) scheduleCallPoll();
+        }
+    }
+
+    async function joinCall() {
+        if (state.call.active) return;
+        var button = byId('callJoinButton');
+        showCallError('');
+        if (!window.isSecureContext && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+            showCallError(tr('call.error_insecure'));
+            return;
+        }
+        if (!callSupported()) {
+            showCallError(tr('call.error_unsupported'));
+            return;
+        }
+        await runAction(button, async function () {
+            setCallStatus(tr('call.status_requesting_media'));
+            var stream = null;
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+            } catch (mediaError) {
+                setCallStatus('');
+                showCallError(tr('call.error_media'));
+                return;
+            }
+            var joined = null;
+            try {
+                joined = await window.Api.webrtcJoin();
+            } catch (error) {
+                stream.getTracks().forEach(function (track) { track.stop(); });
+                throw error;
+            }
+            state.call.active = true;
+            state.call.peerId = joined.peer_id;
+            state.call.after = 0;
+            state.call.iceServers = Array.isArray(joined.ice_servers) ? joined.ice_servers : [];
+            state.call.pollIntervalMs = Math.max(500, Number(joined.poll_interval_ms) || 1500);
+            state.call.localStream = stream;
+            state.call.micEnabled = true;
+            state.call.camEnabled = true;
+            state.call.peers = {};
+            state.call.names = {};
+            state.call.present = Array.isArray(joined.peers)
+                ? joined.peers.map(function (peer) { return String(peer.peer_id); })
+                : [];
+            (joined.peers || []).forEach(function (peer) {
+                state.call.names[peer.peer_id] = peer.display_name;
+            });
+            var localVideo = byId('callLocalVideo');
+            var placeholder = byId('callLocalPlaceholder');
+            if (localVideo) {
+                localVideo.srcObject = stream;
+                localVideo.hidden = false;
+                var attempt = localVideo.play();
+                if (attempt && typeof attempt.catch === 'function') attempt.catch(function () { /* autoplay */ });
+            }
+            if (placeholder) placeholder.hidden = true;
+            renderCallControls();
+            renderCallPeers();
+            setCallStatus(tr('call.status_joined', { count: state.call.present.length }));
+            scheduleCallPoll(50);
+        });
+    }
+
+    function toggleCallTrack(kind) {
+        if (!state.call.active || !state.call.localStream) return;
+        var tracks = kind === 'audio'
+            ? state.call.localStream.getAudioTracks()
+            : state.call.localStream.getVideoTracks();
+        if (!tracks.length) return;
+        var nextEnabled = !tracks[0].enabled;
+        tracks.forEach(function (track) { track.enabled = nextEnabled; });
+        if (kind === 'audio') {
+            state.call.micEnabled = nextEnabled;
+            setCallStatus(nextEnabled ? tr('call.status_mic_on') : tr('call.status_mic_off'));
+        } else {
+            state.call.camEnabled = nextEnabled;
+            setCallStatus(nextEnabled ? tr('call.status_cam_on') : tr('call.status_cam_off'));
+        }
+        renderCallControls();
+    }
+
+    function stopCall(notifyServer, moveFocus) {
+        var wasActive = state.call.active;
+        var peerId = state.call.peerId;
+        state.call.active = false;
+        window.clearTimeout(state.call.timer);
+        state.call.timer = null;
+        state.call.sendChain = Promise.resolve();
+        if (state.call.localStream) {
+            state.call.localStream.getTracks().forEach(function (track) { track.stop(); });
+        }
+        state.call.localStream = null;
+        Object.keys(state.call.peers).forEach(function (id) { closeCallPeer(id); });
+        state.call.peers = {};
+        state.call.names = {};
+        state.call.present = [];
+        state.call.peerId = null;
+        state.call.after = 0;
+        state.call.micEnabled = true;
+        state.call.camEnabled = true;
+
+        var localVideo = byId('callLocalVideo');
+        var placeholder = byId('callLocalPlaceholder');
+        if (localVideo) {
+            localVideo.srcObject = null;
+            localVideo.hidden = true;
+        }
+        if (placeholder) placeholder.hidden = false;
+        var grid = byId('callRemoteVideos');
+        if (grid) clear(grid);
+
+        if (notifyServer && wasActive && peerId) {
+            window.Api.webrtcLeave(peerId).catch(function () { /* ya expirada */ });
+        }
+        renderCallControls();
+        renderCallPeers();
+        if (wasActive) setCallStatus(tr('call.status_left'));
+        if (moveFocus) {
+            var join = byId('callJoinButton');
+            if (join) {
+                try { join.focus({ preventScroll: false }); } catch (error) { join.focus(); }
+            }
+        }
+    }
+
+    function handleCallPageHide() {
+        if (!state.call.active || !state.call.peerId) return;
+        var url = new URL('api.php?action=webrtc_leave', window.location.href).toString();
+        try {
+            fetch(url, {
+                method: 'POST',
+                keepalive: true,
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfMetaToken()
+                },
+                body: JSON.stringify({ peer_id: state.call.peerId })
+            }).catch(function () { /* al cerrar la pestana */ });
+        } catch (error) { /* sin red */ }
+    }
+
     /* ---------- Acciones de administracion ---------- */
 
     var adminDeleteTimer = null;
@@ -2903,6 +3711,132 @@
         await runAction(button, async function () {
             var response = await window.Api.adminActivateSprint(id);
             showStatus(response.message || tr('api.admin_sprint_activated'));
+            await reloadData();
+        });
+    }
+
+    var adminTwoStepTimer = null;
+
+    function resetTwoStepButton(button) {
+        if (!button) return;
+        button.removeAttribute('data-armed');
+        var idleKey = button.getAttribute('data-idle-key');
+        if (idleKey) button.textContent = tr(idleKey);
+        button.classList.remove('btn-danger');
+        button.classList.add('btn-danger-outline');
+    }
+
+    function resetAllTwoStep(except) {
+        document.querySelectorAll('.admin-two-step[data-armed="true"]').forEach(function (button) {
+            if (button !== except) resetTwoStepButton(button);
+        });
+    }
+
+    function armTwoStep(button, task) {
+        if (button.getAttribute('data-armed') === 'true') {
+            window.clearTimeout(adminTwoStepTimer);
+            resetTwoStepButton(button);
+            runAction(button, task);
+            return;
+        }
+        resetAllTwoStep(button);
+        window.clearTimeout(adminTwoStepTimer);
+        button.setAttribute('data-armed', 'true');
+        var confirmKey = button.getAttribute('data-confirm-key');
+        if (confirmKey) button.textContent = tr(confirmKey);
+        button.classList.remove('btn-danger-outline');
+        button.classList.add('btn-danger');
+        adminTwoStepTimer = window.setTimeout(function () {
+            resetAllTwoStep(null);
+        }, 6000);
+    }
+
+    async function handleAdminApproveRegistration(event, form) {
+        event.preventDefault();
+        var id = Number(form.getAttribute('data-request-id'));
+        if (!id) return;
+        var roleSelect = form.querySelector('select[name="sprint_role"]');
+        var modeSelect = form.querySelector('select[name="learning_mode"]');
+        var button = form.querySelector('button[type="submit"]');
+        await runAction(button, async function () {
+            var response = await window.Api.adminApproveRegistration({
+                id: id,
+                sprint_role: roleSelect ? roleSelect.value : 'frontend',
+                learning_mode: modeSelect ? modeSelect.value : 'guided'
+            });
+            showStatus(response.message || tr('api.admin_request_approved'));
+            await reloadData();
+        });
+    }
+
+    function handleAdminRejectRegistration(button) {
+        var id = Number(button.getAttribute('data-request-id'));
+        if (!id) return;
+        armTwoStep(button, async function () {
+            var response = await window.Api.adminRejectRegistration(id);
+            showStatus(response.message || tr('api.admin_request_rejected'));
+            await reloadData();
+        });
+    }
+
+    async function handleAdminCreateResetLink(button) {
+        var id = Number(button.getAttribute('data-user-id'));
+        if (!id) return;
+        await runAction(button, async function () {
+            var response = await window.Api.adminCreatePasswordReset(id);
+            state.adminReset = {
+                link: response.link || '',
+                email: response.email || '',
+                expires_at: response.expires_at || ''
+            };
+            renderAdmin();
+            showStatus(response.message || tr('api.admin_reset_link_created'));
+            var box = byId('adminResetResult');
+            if (box) {
+                if (typeof box.scrollIntoView === 'function') box.scrollIntoView({ block: 'nearest' });
+                try { box.focus({ preventScroll: true }); } catch (error) { box.focus(); }
+            }
+        });
+    }
+
+    function syncBackupForm(form) {
+        if (!form) return;
+        var name = form.getAttribute('data-backup-name') || '';
+        var check = form.querySelector('input[name="confirm_restore"]');
+        var input = form.querySelector('input[name="confirm_name"]');
+        var button = form.querySelector('.admin-restore-backup');
+        if (!button) return;
+        var ready = Boolean(check && check.checked && input && input.value.trim() === name);
+        button.disabled = !ready;
+    }
+
+    async function handleAdminRestoreBackup(event, form) {
+        event.preventDefault();
+        var name = form.getAttribute('data-backup-name') || '';
+        var check = form.querySelector('input[name="confirm_restore"]');
+        var input = form.querySelector('input[name="confirm_name"]');
+        var button = form.querySelector('.admin-restore-backup');
+        if (!check || !check.checked || !input || input.value.trim() !== name || !name) {
+            syncBackupForm(form);
+            if (input && input.value.trim() !== name) input.setAttribute('aria-invalid', 'true');
+            return;
+        }
+        if (button) button.disabled = false;
+        await runAction(button, async function () {
+            var response = await window.Api.adminRestoreBackup(name);
+            updateCsrfToken(response && response.csrf_token);
+            state.adminReset = null;
+            showStatus(response.message || tr('api.admin_backup_restored', { file: name }));
+            await reloadData();
+        });
+    }
+
+    function handleAdminDeleteBackup(button) {
+        var name = button.getAttribute('data-backup-name') || '';
+        if (!name) return;
+        armTwoStep(button, async function () {
+            var response = await window.Api.adminDeleteBackup(name);
+            showStatus(response.message || tr('api.admin_backup_deleted', { file: name }));
             await reloadData();
         });
     }
@@ -3183,6 +4117,33 @@
             });
         }
 
+        var mfaStartButton = byId('mfaStartButton');
+        if (mfaStartButton) mfaStartButton.addEventListener('click', handleMfaStart);
+        var mfaConfirmForm = byId('mfaConfirmForm');
+        if (mfaConfirmForm) mfaConfirmForm.addEventListener('submit', handleMfaConfirm);
+        var mfaSetupCancel = byId('mfaSetupCancel');
+        if (mfaSetupCancel) mfaSetupCancel.addEventListener('click', handleMfaCancelSetup);
+        var mfaRecoveryDismiss = byId('mfaRecoveryDismiss');
+        if (mfaRecoveryDismiss) mfaRecoveryDismiss.addEventListener('click', handleMfaRecoveryDismiss);
+        var mfaDisableForm = byId('mfaDisableForm');
+        if (mfaDisableForm) mfaDisableForm.addEventListener('submit', handleMfaDisable);
+
+        var callJoinButton = byId('callJoinButton');
+        if (callJoinButton) callJoinButton.addEventListener('click', joinCall);
+        var callLeaveButton = byId('callLeaveButton');
+        if (callLeaveButton) callLeaveButton.addEventListener('click', function () { stopCall(true, true); });
+        var callMicButton = byId('callMicButton');
+        if (callMicButton) callMicButton.addEventListener('click', function () { toggleCallTrack('audio'); });
+        var callCamButton = byId('callCamButton');
+        if (callCamButton) callCamButton.addEventListener('click', function () { toggleCallTrack('video'); });
+        window.addEventListener('pagehide', handleCallPageHide);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden && state.call.active) {
+                window.clearTimeout(state.call.timer);
+                pollCall();
+            }
+        });
+
         var adminCreateUserForm = byId('adminCreateUserForm');
         if (adminCreateUserForm) adminCreateUserForm.addEventListener('submit', handleAdminCreateUser);
 
@@ -3199,6 +4160,12 @@
             });
             adminUsersRoot.addEventListener('click', function (event) {
                 var target = event.target;
+                var resetButton = target && target.closest ? target.closest('.admin-create-reset') : null;
+                if (resetButton && adminUsersRoot.contains(resetButton)) {
+                    event.preventDefault();
+                    handleAdminCreateResetLink(resetButton);
+                    return;
+                }
                 var button = target && target.closest ? target.closest('.admin-delete-user') : null;
                 if (button && adminUsersRoot.contains(button)) {
                     event.preventDefault();
@@ -3218,6 +4185,58 @@
             });
         }
 
+        var adminRequestsRoot = byId('adminRequests');
+        if (adminRequestsRoot) {
+            adminRequestsRoot.addEventListener('submit', function (event) {
+                var target = event.target;
+                if (target && target.classList && target.classList.contains('admin-request-form')) {
+                    handleAdminApproveRegistration(event, target);
+                }
+            });
+            adminRequestsRoot.addEventListener('click', function (event) {
+                var target = event.target;
+                var button = target && target.closest ? target.closest('.admin-reject-request') : null;
+                if (button && adminRequestsRoot.contains(button)) {
+                    event.preventDefault();
+                    handleAdminRejectRegistration(button);
+                }
+            });
+        }
+
+        var adminBackupsRoot = byId('adminBackups');
+        if (adminBackupsRoot) {
+            adminBackupsRoot.addEventListener('submit', function (event) {
+                var target = event.target;
+                if (target && target.classList && target.classList.contains('admin-restore-form')) {
+                    handleAdminRestoreBackup(event, target);
+                }
+            });
+            adminBackupsRoot.addEventListener('input', function (event) {
+                var form = event.target && event.target.closest ? event.target.closest('.admin-restore-form') : null;
+                if (form && adminBackupsRoot.contains(form)) {
+                    if (event.target.name === 'confirm_name') event.target.removeAttribute('aria-invalid');
+                    syncBackupForm(form);
+                }
+            });
+            adminBackupsRoot.addEventListener('change', function (event) {
+                var form = event.target && event.target.closest ? event.target.closest('.admin-restore-form') : null;
+                if (form && adminBackupsRoot.contains(form)) {
+                    syncBackupForm(form);
+                }
+            });
+            adminBackupsRoot.addEventListener('click', function (event) {
+                var target = event.target;
+                var button = target && target.closest ? target.closest('.admin-delete-backup') : null;
+                if (button && adminBackupsRoot.contains(button)) {
+                    event.preventDefault();
+                    handleAdminDeleteBackup(button);
+                }
+            });
+        }
+
+        renderCallControls();
+        renderCallPeers();
+
         window.addEventListener('hashchange', function () {
             var view = viewFromHash();
             if (!view) return;
@@ -3236,10 +4255,12 @@
             state.data = await window.Api.bootstrap();
             state.standupPrefilled = false;
             renderData();
-            if (state.view === 'admin' && Number(state.data.user.is_superadmin) !== 1) {
-                activateView('resumen', false);
-            }
             await loadMessages();
+            if (state.view === 'admin') {
+                var adminUser = state.data && state.data.user ? state.data.user : null;
+                var canAdmin = Boolean(adminUser && Number(adminUser.is_superadmin) === 1 && !adminUser.mfa_setup_required);
+                if (!canAdmin) activateView('resumen', false);
+            }
             if (guideAutoEnabled()) {
                 openGuide(false);
             }

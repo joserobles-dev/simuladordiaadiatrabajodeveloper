@@ -62,11 +62,16 @@ export function listBackupsOnHost() {
   return fs.readdirSync(dir).filter(name => name.startsWith('db-backup-') || name.startsWith('.tmp-'));
 }
 
-/** Borra los contadores temporales del rate limit de login del contenedor web. */
+/** Borra los contadores del rate limit de login (BD compartida y respaldo temporal). */
 export function clearLoginThrottle() {
+  try {
+    dbQuery('DELETE FROM rate_limits;');
+  } catch {
+    // Puede no existir la tabla en una BD antigua; tambien se limpia /tmp.
+  }
   const res = spawnSync(
     'docker',
-    ['compose', 'exec', '-T', 'web', 'sh', '-c', 'rm -f /tmp/simulador_login_*.json'],
+    ['compose', 'exec', '-T', 'web', 'sh', '-c', 'rm -f /tmp/simulador_login_*.json /tmp/simulador_rl_*.json'],
     { cwd: repoRoot, encoding: 'utf8' }
   );
   if (res.status !== 0) {

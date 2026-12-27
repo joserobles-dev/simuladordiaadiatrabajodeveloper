@@ -8,6 +8,7 @@ const files = [
   'app/public/assets/js/app.js',
   'app/public/assets/js/api.js',
   'app/public/assets/js/login.js',
+  'app/public/assets/js/account.js',
 ];
 
 let bad = 0;

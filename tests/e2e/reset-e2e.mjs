@@ -123,11 +123,11 @@ await test('reset docente con confirmación crea backup, reinicia BD y rota CSRF
   assert.equal(res.data.seeded, true);
   assert.equal(res.data.preserved_users, false);
   assert.equal(res.data.sessions_revoked, true);
-  assert.equal(res.data.tables, 11);
+  assert.equal(res.data.tables, 17);
   backupName = res.data.backup.name;
   assert.match(backupName, /^db-backup-\d{8}-\d{6}-[0-9a-f]{8}\.sql$/);
   assert.ok(res.data.backup.size > 1000);
-  assert.ok(res.data.backup.tables >= 11);
+  assert.ok(res.data.backup.tables >= 17);
   assert.ok(res.data.backup.rows > 0);
   assert.match(res.data.message, /Base de datos reiniciada/);
   assert.match(res.data.csrf_token, /^[0-9a-f]{64}$/);

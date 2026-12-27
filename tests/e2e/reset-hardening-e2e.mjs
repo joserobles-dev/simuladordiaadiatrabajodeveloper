@@ -161,7 +161,7 @@ try {
       assert.equal(res.data.seeded, false);
       assert.equal(res.data.preserved_users, true);
       assert.equal(res.data.sessions_revoked, true);
-      assert.equal(res.data.tables, 11);
+      assert.equal(res.data.tables, 17);
       const backupName = res.data.backup.name;
       createdBackups.push(backupName);
       const sql = readBackup(backupName);
