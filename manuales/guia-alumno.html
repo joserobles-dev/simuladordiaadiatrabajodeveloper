@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guía visual del alumnado · Simulador de Equipo Fullstack</title>
+<meta name="description" content="Manual visual para empezar a usar el Simulador de Equipo Fullstack: qué es, para qué sirve, tu día en 5 pasos, mapa del panel, ayuda, cuenta y glosario.">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+<nav class="topbar no-print" aria-label="Manuales visuales">
+    <a class="tb-brand" href="index.html"><span class="brand-mark" aria-hidden="true">SF</span> Manuales visuales</a>
+    <div class="tb-links">
+        <a href="index.html">Inicio</a>
+        <a href="guia-alumno.html" aria-current="page">Alumnado</a>
+        <a href="guia-docente.html">Docente</a>
+        <a href="guia-administracion.html">Administración</a>
+        <a href="poster-jornada.html">Póster</a>
+        <a href="guia-alumno.pdf" download>Descargar PDF</a>
+    </div>
+</nav>
+<p class="screen-note no-print">Para imprimir o guardar en PDF pulsa <span class="kbd">Ctrl</span> + <span class="kbd">P</span> y activa «Gráficos de fondo». En la carpeta <code>manuales/</code> ya tienes los PDF listos.</p>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.9-4 3.8-6 7.5-6s6.6 2 7.5 6"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.5 3.2-5.4 6.5-5.4s5.8 1.9 6.5 5.4"/><path d="M16 5.2a3.4 3.4 0 0 1 0 6.6"/><path d="M17.5 14.9c2.2.7 3.6 2.5 4 5.1"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/><path d="M5.6 8h1.4M11.6 8h1.4M17.6 8h1.4M5.6 11.2h1.4M11.6 11.2h1.4"/></symbol>
+    <symbol id="i-standup" viewBox="0 0 24 24"><path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 16H9l-5 4V6.5A1.5 1.5 0 0 1 4 5Z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 4-6 3-11 5"/></symbol>
+    <symbol id="i-pr" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M6 7v10M18 17V9a4 4 0 0 0-4-4h-4"/><path d="m12 3-2.4 2L12 7"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 16H9l-5 4V6.5A1.5 1.5 0 0 1 4 5Z"/><path d="M8 9h8M8 12h5"/></symbol>
+    <symbol id="i-call" viewBox="0 0 24 24"><rect x="3" y="6" width="12.5" height="12" rx="2"/><path d="M15.5 10.5 21 7.5v9l-5.5-3"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.7 2.7L16.2 9"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7h8M8 10.5h6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 6 3.5-6 3.5v-7Z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.4 2.9 8.1 7 10 4.1-1.9 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 10v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.3"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3M9 21h6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/></symbol>
+    <symbol id="i-lightbulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M8.5 15.5C6.6 14.2 5.5 12.3 5.5 10a6.5 6.5 0 0 1 13 0c0 2.3-1.1 4.2-3 5.5-.6.4-1 1.2-1 2H9.5c0-.8-.4-1.6-1-2Z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.7 2.7 0 1 1 4.3 2.2c-1.1.7-1.8 1.4-1.8 2.8"/><path d="M12 17.5h.01"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 20h14"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16Z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14 4l2-2"/><path d="M20 20v-5h-5"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4"/><path d="M19 12H9"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 5h12l-2.5 4L17 13H5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1.5-1.5"/></symbol>
+</svg>
+
+<!-- ============================================================
+     HOJA 1 · PORTADA
+     ============================================================ -->
+<section class="sheet cover" aria-labelledby="a-title">
+    <header class="doc-top">
+        <span class="brand"><span class="brand-mark" aria-hidden="true">SF</span> Simulador de Equipo Fullstack</span>
+        <span class="doc-label">Manual visual · <b>Alumnado</b></span>
+    </header>
+
+    <div class="content">
+        <div class="cover-grid">
+            <div class="cover-copy">
+                <p class="kicker">Manual visual · Para empezar de cero</p>
+                <h1 id="a-title">Tu primer día en el <em>simulador</em></h1>
+                <p class="lead">Vas a practicar cómo trabaja un equipo de software de verdad. Sin instalar nada, sin miedo a romper algo y con una guía que te dice dónde pulsar.</p>
+                <div class="cover-pills">
+                    <span class="pill">No necesitas programar</span>
+                    <span class="pill outline">Puedes equivocarte</span>
+                    <span class="pill outline">La guía te acompaña</span>
+                </div>
+            </div>
+
+            <div class="cover-art" aria-hidden="true">
+                <div class="mock-window" style="transform: rotate(-1deg);">
+                    <div class="mock-bar">
+                        <span class="mock-dot red"></span><span class="mock-dot amber"></span><span class="mock-dot green"></span>
+                        <span class="mock-bar-title">simulador · panel del equipo</span>
+                    </div>
+                    <div class="mock-body">
+                        <div class="mock-appbar">
+                            <b>Simulador de Equipo Fullstack</b>
+                            <span style="display:flex;gap:1mm;">
+                                <span class="mock-btn ghost">Guía</span>
+                                <span class="mock-btn accent">Práctica</span>
+                            </span>
+                        </div>
+                        <div class="mock-nav">
+                            <span class="on">Resumen</span><span>Tablero</span><span>Standup</span><span>Commits y PRs</span><span>Chat</span><span>Equipo</span><span>Videollamada</span><span>Cierre</span>
+                        </div>
+                        <div class="mock-route">
+                            <div class="mock-route-node done"><span class="mock-route-dot">1</span><span>Standup</span></div>
+                            <span class="mock-route-line"></span>
+                            <div class="mock-route-node now"><span class="mock-route-dot">2</span><span>Ticket</span></div>
+                            <span class="mock-route-line"></span>
+                            <div class="mock-route-node"><span class="mock-route-dot">3</span><span>Commit</span></div>
+                            <span class="mock-route-line"></span>
+                            <div class="mock-route-node"><span class="mock-route-dot">4</span><span>PR</span></div>
+                            <span class="mock-route-line"></span>
+                            <div class="mock-route-node"><span class="mock-route-dot">5</span><span>Cierre</span></div>
+                        </div>
+                        <div class="mock-board">
+                            <div class="mock-col">
+                                <div class="mock-col-title"><span>Por hacer</span><span>2</span></div>
+                                <div class="mock-ticket tone-blue"><b>T-201</b><span>Documentar la carga de archivos</span></div>
+                                <div class="mock-ticket tone-green"><b>T-210</b><span>Añadir filtro al tablero</span></div>
+                            </div>
+                            <div class="mock-col">
+                                <div class="mock-col-title"><span>En curso</span><span>1</span></div>
+                                <div class="mock-ticket tone-amber"><b>T-204</b><span>Validar formulario de inscripción</span></div>
+                            </div>
+                            <div class="mock-col">
+                                <div class="mock-col-title"><span>Hecho</span><span>1</span></div>
+                                <div class="mock-ticket tone-plum"><b>T-198</b><span>Revisar mensajes de error del login</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="floating-card speech" style="width:57mm;left:-4mm;bottom:-5mm;">
+                    <p class="mono" style="margin-bottom:1.4mm;">Paso 2 de 9</p>
+                    <h4 style="font-family:var(--font-serif);font-size:12pt;line-height:1.06;margin-bottom:1.2mm;">El tablero de tareas</h4>
+                    <p class="small" style="font-size:7.6pt;line-height:1.32;margin:0;">Cada tarjeta es una tarea. Muévela de columna cuando avance.</p>
+                </div>
+                <span class="float-tag green" style="top:-2mm;right:-2mm;">
+                    <svg class="icon" style="width:3.4mm;height:3.4mm;" aria-hidden="true"><use href="#i-compass"/></svg>
+                    Pulsa Guía y te lleva
+                </span>
+            </div>
+        </div>
+
+        <div class="cover-bottom">
+            <div>
+                <div class="section-title">
+                    <span class="num-dot" aria-hidden="true">·</span>
+                    <h3>En este manual</h3>
+                </div>
+                <div class="cover-index">
+                    <div class="idx"><b>01</b><span>Qué es y para qué sirve</span></div>
+                    <div class="idx"><b>02</b><span>Entrar en 3 pasos</span></div>
+                    <div class="idx"><b>03</b><span>Tu día en 5 pasos</span></div>
+                    <div class="idx"><b>04</b><span>El panel, pestaña a pestaña</span></div>
+                    <div class="idx"><b>05</b><span>Ayuda, cuenta y videollamada</span></div>
+                    <div class="idx"><b>06</b><span>Glosario y chuleta final</span></div>
+                </div>
+            </div>
+            <div class="cover-quote">
+                <p>«No tienes que saberlo todo antes de empezar. Entra, pulsa Guía y sigue el siguiente paso.»</p>
+                <p class="small" style="margin:0;">La primera vez que entras, la guía se abre sola: 9 pasos con lenguaje llano y una analogía cotidiana en cada uno.</p>
+            </div>
+        </div>
+    </div>
+
+    <footer class="sheet-foot">
+        <span>Guía visual del alumnado · También en PDF y en <code>manuales/</code>. La web puede estar en catalán, castellano o inglés.</span>
+        <span class="folio">01 / 06</span>
+    </footer>
+</section>
+
+<!-- ============================================================
+     HOJA 2 · QUÉ ES Y CÓMO ENTRAR
+     ============================================================ -->
+<section class="sheet" aria-labelledby="a2-title">
+    <header class="doc-top">
+        <span class="brand"><span class="brand-mark" aria-hidden="true">SF</span> Simulador de Equipo Fullstack</span>
+        <span class="doc-label">Alumnado · <b>Qué es y cómo entrar</b></span>
+    </header>
+
+    <div class="content">
+        <div class="page-head">
+            <div>
+                <p class="kicker">Antes de empezar</p>
+                <h2 id="a2-title">Un ensayo general, sin notas ni consecuencias</h2>
+            </div>
+            <p class="lead">¿Qué es esta web? Un simulador de vuelo para aprender cómo trabaja un equipo de software de verdad.</p>
+        </div>
+
+        <div class="grid-3">
+            <article class="card tone tone-green">
+                <div class="card-row">
+                    <span class="icon-box"><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg></span>
+                    <div>
+                        <h3>Aprender el orden</h3>
+                        <p class="small mt-1">Qué se hace primero en un equipo: avisar, repartir, guardar, revisar y cerrar.</p>
+                    </div>
+                </div>
+                <p class="tiny mt-2"><strong>¿Para qué sirve?</strong> Para entender Agile/Scrum haciendo, no memorizando.</p>
+            </article>
+            <article class="card tone tone-blue">
+                <div class="card-row">
+                    <span class="icon-box"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></span>
+                    <div>
+                        <h3>Coordinaros</h3>
+                        <p class="small mt-1">Ver quién hace qué, pedir ayuda y revisar el trabajo de los demás.</p>
+                    </div>
+                </div>
+                <p class="tiny mt-2"><strong>¿Para qué sirve?</strong> Para practicar la parte más difícil: trabajar con otras personas.</p>
+            </article>
+            <article class="card tone tone-amber">
+                <div class="card-row">
+                    <span class="icon-box"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></span>
+                    <div>
+                        <h3>Ver tu progreso</h3>
+                        <p class="small mt-1">Tu resumen y el tablero muestran qué llevas hecho y qué te toca después.</p>
+                    </div>
+                </div>
+                <p class="tiny mt-2"><strong>¿Para qué sirve?</strong> Para saber siempre dónde estás y qué te falta.</p>
+            </article>
+        </div>
+
+        <div class="callout ink">
+            <span class="icon-box"><svg class="icon" aria-hidden="true"><use href="#i-lightbulb"/></svg></span>
+            <div>
+                <p class="callout-title">¿Por qué hago esto?</p>
+                <p>Porque en un equipo real nadie trabaja en solitario: se planifica, se comparte, se revisa y se cierra. Aquí lo practicas con datos de ejemplo, así que equivocarte es parte del juego y no pasa nada.</p>
+            </div>
+        </div>
+
+        <div class="split-band">
+            <div class="card tone tone-green" style="border-top-width:1.3mm;border-top-style:solid;border-top-color:var(--accent);">
+                <div class="section-title">
+                    <span class="num-dot" aria-hidden="true">1</span>
+                    <h3>Entrar es fácil</h3>
+                </div>
+                <ol class="num-list">
+                    <li>Abre el enlace que te haya dado el centro o tu docente.</li>
+                    <li>Escribe tu correo y tu contraseña.</li>
+                    <li>Pulsa <strong>Iniciar sesión</strong>. Si la guía aparece sola, ¡perfecto: ya estás dentro!</li>
+                </ol>
+                <div class="callout tone-amber mt-3" style="padding:2.6mm 3mm;">
+                    <span class="icon-box" style="width:8mm;height:8mm;"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></span>
+                    <div>
+                        <p class="small" style="font-size:8pt;line-height:1.34;"><strong>¿No tienes cuenta?</strong> Pulsa <strong>Solicitar una cuenta</strong> y espera a que el superadministrador la apruebe. <strong>¿Olvidaste la contraseña?</strong> Pulsa <strong>¿Has olvidado la contraseña?</strong> o pide un enlace a tu docente.</p>
+                    </div>
+                </div>
+                <p class="tiny mt-2">Si tu cuenta tiene activada la verificación en dos pasos (MFA), después de la contraseña te pedirá un código de 6 dígitos o uno de tus códigos de recuperación.</p>
+            </div>
+
+            <div class="login-mock" aria-label="Ejemplo visual de la pantalla de acceso">
+                <div class="lm-head">
+                    <span class="lm-brand"><span class="brand-mark" aria-hidden="true">SF</span> Simulador</span>
+                    <span class="pill outline">Acceso</span>
+                </div>
+                <h4>Entrar al taller</h4>
+                <p class="tiny" style="color:var(--ink-soft);">Usa la cuenta del aula para abrir tu jornada de sprint.</p>
+                <div class="lm-field">
+                    <span class="lm-label">Correo electrónico</span>
+                    <div class="lm-input filled">ana@aula.com</div>
+                </div>
+                <div class="lm-field">
+                    <span class="lm-label">Contraseña</span>
+                    <div class="lm-input filled" style="letter-spacing:.12em;">••••••••••</div>
+                </div>
+                <div style="margin-top:2.6mm;">
+                    <span class="mock-btn accent" style="display:flex;padding:1.6mm 2mm;font-size:6.6pt;">Iniciar sesión</span>
+                </div>
+                <div class="lm-links">
+                    <span>Solicitar una cuenta</span>
+                    <span>¿Has olvidado la contraseña?</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="callout tone-rust">
+            <span class="icon-box"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
+            <div>
+                <p class="callout-title">Tranquilidad</p>
+                <p>Aquí no hay notas. El objetivo es practicar el día a día de un equipo; tu docente ve tu progreso para ayudarte, no para pillarte.</p>
+            </div>
+        </div>
+    </div>
+
+    <footer class="sheet-foot">
+        <span>Qué es el simulador y cómo se entra · Si algo no funciona, avisa a tu docente.</span>
+        <span class="folio">02 / 06</span>
+    </footer>
+</section>
+
+<!-- ============================================================
+     HOJA 3 · TU DÍA EN 5 PASOS
+     ============================================================ -->
+<section class="sheet" aria-labelledby="a3-title">
+    <header class="doc-top">
+        <span class="brand"><span class="brand-mark" aria-hidden="true">SF</span> Simulador de Equipo Fullstack</span>
+        <span class="doc-label">Alumnado · <b>Tu día en 5 pasos</b></span>
+    </header>
+
+    <div class="content">
+        <div class="page-head">
+            <div>
+                <p class="kicker">La ruta completa</p>
+                <h2 id="a3-title">Tu día en 5 pasos</h2>
+            </div>
+            <p class="lead">El modo guiado te lleva de principio a fin. Tu Resumen siempre dice en qué paso estás y cuál toca.</p>
+        </div>
+
+        <div class="journey">
+            <div class="journey-item tone-amber">
+                <div class="journey-num"><b>1</b><i></i></div>
+                <article class="journey-card">
+                    <div class="j-head">
+                        <h3>Standup diario</h3>
+                        <span class="pill">Abrir el día</span>
+                    </div>
+                    <div class="j-body">
+                        <p class="j-do"><strong>Qué haces:</strong> cuentas qué hiciste ayer, qué harás hoy y si algo te bloquea. Si un ticket te frena, elígelo en la lista.</p>
+                        <p class="j-why"><b>¿Para qué sirve?</b> Es la reunión de 5 minutos que pone al equipo de acuerdo antes de empezar. Sin esto, en modo guiado no podrás mover tickets.</p>
+                    </div>
+                </article>
+            </div>
+
+            <div class="journey-item tone-green">
+                <div class="journey-num"><b>2</b><i></i></div>
+                <article class="journey-card">
+                    <div class="j-head">
+                        <h3>Elige un ticket</h3>
+                        <span class="pill">Tu tarea</span>
+                    </div>
+                    <div class="j-body">
+                        <p class="j-do"><strong>Qué haces:</strong> ve al <strong>Tablero</strong>, busca una tarea libre o asignada a ti y ponla en <strong>En curso</strong>. Ejemplo: <span class="kbd">T-204</span> · Validar formulario de inscripción.</p>
+                        <p class="j-why"><b>¿Para qué sirve?</b> Un ticket es una tarea concreta. Ponerlo En curso avisa de que la estás haciendo y evita que dos personas hagan lo mismo.</p>
+                    </div>
+                </article>
+            </div>
+
+            <div class="journey-item tone-blue">
+                <div class="journey-num"><b>3</b><i></i></div>
+                <article class="journey-card">
+                    <div class="j-head">
+                        <h3>Crea tu rama y guarda un commit</h3>
+                        <span class="pill">Guardar avance</span>
+                    </div>
+                    <div class="j-body">
+                        <p class="j-do"><strong>Qué haces:</strong> en <strong>Commits y PRs</strong> escribe una rama como <span class="kbd">feat/T-204-validar-formulario</span>, elige el ticket y escribe un mensaje de commit. Pulsa <strong>Guardar commit local</strong>.</p>
+                        <p class="j-why"><b>¿Para qué sirve?</b> Una rama es tu copia aparte para trabajar sin tocar la versión principal. Un commit es un guardado con mensaje, como una foto de tu avance.</p>
+                    </div>
+                </article>
+            </div>
+
+            <div class="journey-item tone-plum">
+                <div class="journey-num"><b>4</b><i></i></div>
+                <article class="journey-card">
+                    <div class="j-head">
+                        <h3>Abre una Pull Request</h3>
+                        <span class="pill">Pedir revisión</span>
+                    </div>
+                    <div class="j-body">
+                        <p class="j-do"><strong>Qué haces:</strong> elige el ticket, tu rama origen, la rama destino y explica en pocas líneas qué cambiaste. Pulsa <strong>Abrir Pull Request</strong>.</p>
+                        <p class="j-why"><b>¿Para qué sirve?</b> Una Pull Request es una petición de revisión. En un equipo de verdad nadie integra su trabajo sin que otra persona lo mire.</p>
+                    </div>
+                </article>
+            </div>
+
+            <div class="journey-item tone-rust">
+                <div class="journey-num"><b>5</b><i></i></div>
+                <article class="journey-card">
+                    <div class="j-head">
+                        <h3>Cierra la jornada</h3>
+                        <span class="pill">Terminar el día</span>
+                    </div>
+                    <div class="j-body">
+                        <p class="j-do"><strong>Qué haces:</strong> ve a <strong>Cierre de jornada</strong>, repasa la lista de comprobación y pulsa <strong>Cerrar jornada</strong>.</p>
+                        <p class="j-why"><b>¿Para qué sirve?</b> Cerrar el día deja constancia de lo que has terminado y ayuda al docente a ver quién necesita apoyo.</p>
+                    </div>
+                </article>
+            </div>
+        </div>
+
+        <div class="callout">
+            <span class="icon-box"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg></span>
+            <div>
+                <p class="callout-title">Si te pierdes...</p>
+                <p>Mira <strong>Resumen → Siguiente paso</strong> o pulsa el botón <strong>Guía</strong> de la cabecera. En modo guiado la app no te deja adelantar un paso sin explicarte por qué. En <strong>modo libre</strong> puedes ir en otro orden, pero esta ruta sigue siendo una buena brújula.</p>
+            </div>
+        </div>
+    </div>
+
+    <footer class="sheet-foot">
+        <span>La ruta del modo guiado: standup → ticket → rama y commit → Pull Request → cierre.</span>
+        <span class="folio">03 / 06</span>
+    </footer>
+</section>
+
+<!-- ============================================================
+     HOJA 4 · MAPA DEL PANEL
+     ============================================================ -->
+<section class="sheet" aria-labelledby="a4-title">
+    <header class="doc-top">
+        <span class="brand"><span class="brand-mark" aria-hidden="true">SF</span> Simulador de Equipo Fullstack</span>
+        <span class="doc-label">Alumnado · <b>Mapa del panel</b></span>
+    </header>
+
+    <div class="content">
+        <div class="page-head">
+            <div>
+                <p class="kicker">Mapa del panel</p>
+                <h2 id="a4-title">Ocho pestañas, una para cada cosa</h2>
+            </div>
+            <p class="lead">Debajo de tu nombre está la barra de navegación. Esta es la misión de cada pestaña y lo que puedes hacer en ella.</p>
+        </div>
+
+        <div class="tab-grid">
+            <article class="tab-card tone-green">
+                <div class="tab-top">
+                    <span class="icon-box sm"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></span>
+                    <h3>Resumen</h3>
+                </div>
+                <p>Tu parte del día: sprint activo, rol, paso actual y siguiente paso.</p>
+                <p class="tab-why">Para saber dónde estás sin buscar.</p>
+            </article>
+            <article class="tab-card tone-blue">
+                <div class="tab-top">
+                    <span class="icon-box sm"><svg class="icon" aria-hidden="true"><use href="#i-board"/></svg></span>
+                    <h3>Tablero</h3>
+                </div>
+                <p>Tickets en columnas: Backlog, Por hacer, En curso, En revisión, Bloqueado y Hecho.</p>
+                <p class="tab-why">Para ver qué falta y coger tareas.</p>
+            </article>
+            <article class="tab-card tone-amber">
+                <div class="tab-top">
+                    <span class="icon-box sm"><svg class="icon" aria-hidden="true"><use href="#i-standup"/></svg></span>
+                    <h3>Standup diario</h3>
+                </div>
+                <p>Tus tres respuestas del día y las del resto del equipo.</p>
+                <p class="tab-why">Para abrir la jornada y detectar bloqueos.</p>
+            </article>
+            <article class="tab-card tone-plum">
+                <div class="tab-top">
+                    <span class="icon-box sm"><svg class="icon" aria-hidden="true"><use href="#i-branch"/></svg></span>
+                    <h3>Commits y PRs</h3>
+                </div>
+                <p>Ramas, commits locales, sincronización y Pull Requests.</p>
+                <p class="tab-why">Para guardar tu avance y pedir revisión.</p>
+            </article>
+            <article class="tab-card tone-rust">
+                <div class="tab-top">
+                    <span class="icon-box sm"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg></span>
+                    <h3>Chat del equipo</h3>
+                </div>
+                <p>Canales por tema: General, Frontend, Backend, QA y Aleatorio.</p>
+                <p class="tab-why">Para preguntar, avisar y decidir.</p>
+            </article>
+            <article class="tab-card tone-green">
+                <div class="tab-top">
+                    <span class="icon-box sm"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg></span>
+                    <h3>Equipo y modo</h3>
+                </div>
+                <p>Compañeros, roles, modo guiado o libre y verificación en dos pasos.</p>
+                <p class="tab-why">Para ver quién hace qué y ajustar tu ritmo.</p>
+            </article>
+            <article class="tab-card tone-blue">
+                <div class="tab-top">
+                    <span class="icon-box sm"><svg class="icon" aria-hidden="true"><use href="#i-call"/></svg></span>
+                    <h3>Videollamada</h3>
+                </div>
+                <p>La sala de vídeo y audio del equipo, con tu cámara y la de los demás.</p>
+                <p class="tab-why">Para hablar cara a cara si toca.</p>
+            </article>
+            <article class="tab-card tone-amber">
+                <div class="tab-top">
+                    <span class="icon-box sm"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg></span>
+                    <h3>Cierre de jornada</h3>
+                </div>
+                <p>La lista de comprobación final y el botón para cerrar el día.</p>
+                <p class="tab-why">Para terminar con todo en orden.</p>
+            </article>
+        </div>
+
+        <div class="grid-2">
+            <article class="card">
+                <div class="section-title">
+                    <span class="icon-box sm tone-green" style="background:var(--accent-wash);color:var(--accent-strong);"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></span>
+                    <h3>Tres botones que te salvan</h3>
+                </div>
+                <div class="card-stack">
+                    <div class="card-row">
+                        <span class="icon-box sm tone-green" style="background:var(--accent-wash);color:var(--accent-strong);"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg></span>
+                        <p class="small" style="margin:0;"><strong>Guía</strong> · 9 pasos que te enseñan la pantalla. Se abre sola la primera vez y puedes relanzarla siempre que quieras.</p>
+                    </div>
+                    <div class="card-row">
+                        <span class="icon-box sm tone-blue" style="background:var(--blue-wash);color:var(--blue-strong, var(--blue));"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></span>
+                        <p class="small" style="margin:0;"><strong>Práctica</strong> · 200 casos con datos ya puestos. Te dice qué hacer, te corrige al momento y puedes repetir.</p>
+                    </div>
+                    <div class="card-row">
+                        <span class="icon-box sm tone-amber" style="background:var(--amber-wash);color:var(--amber);"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg></span>
+                        <p class="small" style="margin:0;"><strong>CA · ES · EN</strong> · Cambia todo el idioma de la web con un clic. A la derecha está <strong>Cerrar sesión</strong>.</p>
+                    </div>
+                </div>
+            </article>
+
+            <article class="card">
+                <div class="section-title">
+                    <span class="icon-box sm tone-plum" style="background:var(--plum-wash);color:var(--plum);"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg></span>
+                    <h3>Dos ritmos para trabajar</h3>
+                </div>
+                <div class="compare" style="gap:2.6mm;">
+                    <div class="compare-col tone-green">
+                        <div class="compare-head" style="padding:2mm 2.6mm;gap:1.6mm;">
+                            <span class="icon-box sm" style="width:7mm;height:7mm;"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg></span>
+                            <h3 style="font-size:10.4pt;">Guiado</h3>
+                        </div>
+                        <div class="compare-body" style="padding:2.4mm 2.6mm;">
+                            <p style="font-size:7.8pt;line-height:1.32;">La app te marca el siguiente paso. <strong>Ideal para empezar.</strong></p>
+                        </div>
+                    </div>
+                    <div class="compare-col tone-blue">
+                        <div class="compare-head" style="padding:2mm 2.6mm;gap:1.6mm;">
+                            <span class="icon-box sm" style="width:7mm;height:7mm;"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg></span>
+                            <h3 style="font-size:10.4pt;">Libre</h3>
+                        </div>
+                        <div class="compare-body" style="padding:2.4mm 2.6mm;">
+                            <p style="font-size:7.8pt;line-height:1.32;">Tú eliges por dónde ir. <strong>Cuando ya sabes la ruta.</strong></p>
+                        </div>
+                    </div>
+                </div>
+                <p class="tiny mt-2">El docente puede bloquear tu modo si quiere que el grupo mantenga el ritmo. Si está bloqueado, verás un aviso y los botones desactivados.</p>
+            </article>
+        </div>
+
+        <div class="callout tone-amber">
+            <span class="icon-box"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg></span>
+            <div>
+                <p class="callout-title">Si tu web está en catalán</p>
+                <p>Las pestañas se llaman <strong>Resum, Tauler, Standup diari, Commits i PRs, Xat de l'equip, Equip i mode, Videollamada</strong> y <strong>Tancament de jornada</strong>. La novena pestaña, <strong>Administración</strong>, solo la ve el superadministrador; si eres alumnado no tienes que preocuparte por ella.</p>
+            </div>
+        </div>
+    </div>
+
+    <footer class="sheet-foot">
+        <span>Mapa del panel · Pulsa una pestaña para cambiar de vista; tu progreso se guarda en la base de datos.</span>
+        <span class="folio">04 / 06</span>
+    </footer>
+</section>
+
+<!-- ============================================================
+     HOJA 5 · AYUDA, CUENTA Y VIDEOCALLAMADA
+     ============================================================ -->
+<section class="sheet" aria-labelledby="a5-title">
+    <header class="doc-top">
+        <span class="brand"><span class="brand-mark" aria-hidden="true">SF</span> Simulador de Equipo Fullstack</span>
+        <span class="doc-label">Alumnado · <b>Ayuda y cuenta</b></span>
+    </header>
+
+    <div class="content">
+        <div class="page-head">
+            <div>
+                <p class="kicker">Cuando algo no sale</p>
+                <h2 id="a5-title">Pide ayuda, respira y sigue el siguiente paso</h2>
+            </div>
+            <p class="lead">Atascarse es normal: también pasa en un equipo real. Estas son las salidas rápidas.</p>
+        </div>
+
+        <div class="split-band">
+            <div class="card tone tone-green" style="border-top:1.3mm solid var(--accent);">
+                <div class="section-title">
+                    <span class="icon-box sm" style="background:var(--accent-wash);color:var(--accent-strong);"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></span>
+                    <h3>¿Te atascas? Mira aquí</h3>
+                </div>
+                <div class="card-stack">
+                    <div class="card-row">
+                        <span class="icon-box sm" style="background:var(--amber-wash);color:var(--amber);"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg></span>
+                        <p class="small" style="margin:0;"><strong>No sé qué hacer ahora</strong><br>Mira <strong>Resumen</strong> o pulsa <strong>Guía</strong>: la app te dice el siguiente paso.</p>
+                    </div>
+                    <div class="card-row">
+                        <span class="icon-box sm" style="background:var(--rust-wash);color:var(--rust);"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg></span>
+                        <p class="small" style="margin:0;"><strong>Un ticket me bloquea</strong><br>Ponlo en <strong>Bloqueado</strong> y cuéntalo en el standup y en el chat.</p>
+                    </div>
+                    <div class="card-row">
+                        <span class="icon-box sm" style="background:var(--blue-wash);color:var(--blue);"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg></span>
+                        <p class="small" style="margin:0;"><strong>No recuerdo la contraseña</strong><br>Pulsa <strong>¿Has olvidado la contraseña?</strong> en el acceso o pide al docente un enlace.</p>
+                    </div>
+                    <div class="card-row">
+                        <span class="icon-box sm" style="background:var(--plum-wash);color:var(--plum);"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>
+                        <p class="small" style="margin:0;"><strong>Me dice que complete el paso anterior</strong><br>Es el modo guiado: ve a la pestaña que te indica, termina el paso y vuelve.</p>
+                    </div>
+                    <div class="card-row">
+                        <span class="icon-box sm" style="background:var(--accent-wash);color:var(--accent-strong);"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></span>
+                        <p class="small" style="margin:0;"><strong>Se ha cerrado la sesión o no carga</strong><br>Vuelve a iniciar sesión. Si sigue igual, recarga y avisa al docente.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-stack">
+                <article class="card tone tone-green">
+                    <div class="card-row">
+                        <span class="icon-box tone-green" style="background:var(--accent-wash);color:var(--accent-strong);"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
+                        <div>
+                            <h3>Cuida tu cuenta</h3>
+                            <p class="small mt-1"><strong>Verificación en dos pasos (MFA):</strong> opcional para ti. Añade una app autenticadora y escribe el código de 6 dígitos al entrar. Guarda tus 10 códigos de recuperación: cada uno sirve una sola vez.</p>
+                            <p class="small mt-1"><strong>Contraseña:</strong> mínimo 10 caracteres. No la compartas; la web nunca te la pedirá por correo.</p>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="card tone tone-blue">
+                    <div class="card-row">
+                        <span class="icon-box" style="background:var(--blue-wash);color:var(--blue);"><svg class="icon" aria-hidden="true"><use href="#i-call"/></svg></span>
+                        <div>
+                            <h3>Videollamada en 4 gestos</h3>
+                            <ol class="num-list mt-2" style="gap:1.4mm;">
+                                <li>Entra en <strong>Videollamada</strong> y pulsa <strong>Entrar en la llamada</strong>.</li>
+                                <li>Acepta el permiso de cámara y micrófono.</li>
+                                <li>Silencia el micro o apaga la cámara con sus botones.</li>
+                                <li>Al terminar, pulsa <strong>Salir de la llamada</strong>.</li>
+                            </ol>
+                            <p class="tiny mt-2">Necesita HTTPS (o localhost) y conexión estable. Si no conecta en una red muy cerrada, avisa al docente.</p>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </div>
+
+        <div class="callout tone-amber">
+            <span class="icon-box"><svg class="icon" aria-hidden="true"><use href="#i-lightbulb"/></svg></span>
+            <div>
+                <p class="callout-title">Truco de navegador</p>
+                <p>Si algo no funciona o los datos no se actualizan, pulsa <span class="kbd">Ctrl</span> + <span class="kbd">F5</span> (o <span class="kbd">Cmd</span> + <span class="kbd">R</span> en Mac) para recargar. Lo que ya has guardado no se pierde.</p>
+            </div>
+        </div>
+    </div>
+
+    <footer class="sheet-foot">
+        <span>Ayuda rápida, seguridad de la cuenta y videollamada · Tu docente y el superadministrador pueden ayudarte.</span>
+        <span class="folio">05 / 06</span>
+    </footer>
+</section>
+
+<!-- ============================================================
+     HOJA 6 · GLOSARIO Y CHULETA
+     ============================================================ -->
+<section class="sheet" aria-labelledby="a6-title">
+    <header class="doc-top">
+        <span class="brand"><span class="brand-mark" aria-hidden="true">SF</span> Simulador de Equipo Fullstack</span>
+        <span class="doc-label">Alumnado · <b>Glosario y chuleta</b></span>
+    </header>
+
+    <div class="content">
+        <div class="page-head">
+            <div>
+                <p class="kicker">Chuleta final</p>
+                <h2 id="a6-title">Hablar el idioma del equipo</h2>
+            </div>
+            <p class="lead">Estas son las palabras que más oirás. Con esta página y el póster de la jornada ya tienes lo esencial.</p>
+        </div>
+
+        <dl class="glossary">
+            <div class="glossary-item tone-green"><dt>Sprint</dt><dd>Un periodo de trabajo (por ejemplo, dos semanas) con un objetivo común para el equipo.</dd></div>
+            <div class="glossary-item tone-amber"><dt>Standup</dt><dd>Reunión breve de cada día: qué hice ayer, qué haré hoy y qué me bloquea.</dd></div>
+            <div class="glossary-item tone-blue"><dt>Ticket</dt><dd>Una tarea concreta del proyecto, con código (<span class="kbd">T-204</span>) y criterios de aceptación.</dd></div>
+            <div class="glossary-item tone-rust"><dt>Tablero</dt><dd>El panel donde los tickets avanzan por columnas hasta <strong>Hecho</strong>.</dd></div>
+            <div class="glossary-item tone-plum"><dt>Rama</dt><dd>Una copia aparte del proyecto para trabajar sin molestar al resto.</dd></div>
+            <div class="glossary-item tone-green"><dt>Commit</dt><dd>Un guardado con mensaje; deja registrado tu avance en tu rama.</dd></div>
+            <div class="glossary-item tone-blue"><dt>Pull Request</dt><dd>La petición para que otra persona revise tu cambio antes de integrarlo.</dd></div>
+            <div class="glossary-item tone-amber"><dt>Revisión</dt><dd>Otra persona mira tu trabajo y propone cambios o lo aprueba.</dd></div>
+            <div class="glossary-item tone-rust"><dt>Bloqueo</dt><dd>Algo que te impide avanzar; se avisa para que el equipo te ayude.</dd></div>
+            <div class="glossary-item tone-plum"><dt>Criterios</dt><dd>Lo que debe cumplir un ticket para darse por terminado.</dd></div>
+        </dl>
+
+        <div class="card ink">
+            <div class="section-title" style="margin-bottom:3mm;">
+                <span class="num-dot" style="background:var(--accent);" aria-hidden="true">5</span>
+                <h3 style="color:var(--paper);">Si solo recuerdas 5 cosas</h3>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3mm;">
+                <div>
+                    <p class="mono" style="color:#9FD3B8;margin-bottom:1mm;">01</p>
+                    <p class="small" style="color:var(--paper);line-height:1.3;">Entra con tu correo y contraseña.</p>
+                </div>
+                <div>
+                    <p class="mono" style="color:#9FD3B8;margin-bottom:1mm;">02</p>
+                    <p class="small" style="color:var(--paper);line-height:1.3;">Empieza por el <strong>standup</strong>.</p>
+                </div>
+                <div>
+                    <p class="mono" style="color:#9FD3B8;margin-bottom:1mm;">03</p>
+                    <p class="small" style="color:var(--paper);line-height:1.3;">Coge un ticket y ponlo <strong>En curso</strong>.</p>
+                </div>
+                <div>
+                    <p class="mono" style="color:#9FD3B8;margin-bottom:1mm;">04</p>
+                    <p class="small" style="color:var(--paper);line-height:1.3;">Guarda tu <strong>commit</strong> y abre una <strong>PR</strong>.</p>
+                </div>
+                <div>
+                    <p class="mono" style="color:#9FD3B8;margin-bottom:1mm;">05</p>
+                    <p class="small" style="color:var(--paper);line-height:1.3;">Cierra la jornada con la lista.</p>
+                </div>
+            </div>
+            <p class="small" style="color:rgba(244,241,234,.72);margin-top:3mm;border-top:.25mm solid rgba(244,241,234,.22);padding-top:2.2mm;">¿Perdido? Pulsa <strong>Guía</strong>. Y si quieres entrenar, abre <strong>Práctica</strong>: tienes 200 casos con datos ya puestos.</p>
+        </div>
+
+        <div class="callout">
+            <span class="icon-box"><svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg></span>
+            <div>
+                <p class="callout-title">Tu primera misión (10 minutos)</p>
+                <p><strong>1.</strong> Entra y sigue la Guía hasta el final. <strong>2.</strong> Abre Práctica y resuelve el caso de ejemplo. <strong>3.</strong> Pide a tu docente un ticket y empieza tu primer día.</p>
+            </div>
+        </div>
+    </div>
+
+    <footer class="sheet-foot">
+        <span>Glosario visual y chuleta · Imprime también el póster «El día de un equipo» para el aula.</span>
+        <span class="folio">06 / 06</span>
+    </footer>
+</section>
+
+</body>
+</html>

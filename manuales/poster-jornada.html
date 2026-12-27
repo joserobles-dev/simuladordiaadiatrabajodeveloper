@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Póster: El día de un equipo · Simulador de Equipo Fullstack</title>
+<meta name="description" content="Póster imprimible (A4 horizontal) con la jornada de un equipo de software en 5 pasos: standup, ticket, rama y commit, Pull Request y cierre de jornada.">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+<nav class="topbar no-print" aria-label="Manuales visuales">
+    <a class="tb-brand" href="index.html"><span class="brand-mark" aria-hidden="true">SF</span> Manuales visuales</a>
+    <div class="tb-links">
+        <a href="index.html">Inicio</a>
+        <a href="guia-alumno.html">Alumnado</a>
+        <a href="guia-docente.html">Docente</a>
+        <a href="guia-administracion.html">Administración</a>
+        <a href="poster-jornada.html" aria-current="page">Póster</a>
+        <a href="poster-jornada.pdf" download>Descargar PDF</a>
+    </div>
+</nav>
+<p class="screen-note no-print">Pulsa <span class="kbd">Ctrl</span> + <span class="kbd">P</span> y activa «Gráficos de fondo» para imprimirlo en A4 horizontal (o elegir A3 en el diálogo de impresión).</p>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-standup" viewBox="0 0 24 24"><path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 16H9l-5 4V6.5A1.5 1.5 0 0 1 4 5Z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/><path d="M5.6 8h1.4M11.6 8h1.4M17.6 8h1.4M5.6 11.2h1.4M11.6 11.2h1.4"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 4-6 3-11 5"/></symbol>
+    <symbol id="i-pr" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M6 7v10M18 17V9a4 4 0 0 0-4-4h-4"/><path d="m12 3-2.4 2L12 7"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.7 2.7L16.2 9"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 16H9l-5 4V6.5A1.5 1.5 0 0 1 4 5Z"/><path d="M8 9h8M8 12h5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.7 2.7 0 1 1 4.3 2.2c-1.1.7-1.8 1.4-1.8 2.8"/><path d="M12 17.5h.01"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 5h12l-2.5 4L17 13H5"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16Z"/></symbol>
+    <symbol id="i-lightbulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M8.5 15.5C6.6 14.2 5.5 12.3 5.5 10a6.5 6.5 0 0 1 13 0c0 2.3-1.1 4.2-3 5.5-.6.4-1 1.2-1 2H9.5c0-.8-.4-1.6-1-2Z"/></symbol>
+</svg>
+
+<section class="sheet landscape poster-sheet" aria-labelledby="poster-title">
+    <header class="poster-head">
+        <div>
+            <p class="kicker" style="margin-bottom:1.6mm;">Póster para el aula · Simulador de Equipo Fullstack</p>
+            <h1 id="poster-title">El día de un <em>equipo</em></h1>
+        </div>
+        <p class="poster-lead">Cinco pasos para practicar cómo trabaja un equipo de software de verdad. Si te pierdes, mira el paso que te toca y, si sigues perdido, pulsa <strong>Guía</strong>.</p>
+    </header>
+
+    <div class="poster-route">
+        <article class="poster-step tone-amber">
+            <div class="p-num">
+                <b>1</b>
+                <span class="icon-box sm" style="background:var(--amber-wash);color:var(--amber);"><svg class="icon" aria-hidden="true"><use href="#i-standup"/></svg></span>
+            </div>
+            <h2>Abrir el día</h2>
+            <p class="p-tab">Pestaña · Standup diario</p>
+            <p>Cuenta qué hiciste ayer, qué harás hoy y si algo te bloquea.</p>
+            <p class="p-why"><b>¿Para qué sirve?</b> Para que todo el equipo sepa en qué punto está cada persona antes de empezar.</p>
+        </article>
+
+        <article class="poster-step tone-green">
+            <div class="p-num">
+                <b>2</b>
+                <span class="icon-box sm" style="background:var(--accent-wash);color:var(--accent-strong);"><svg class="icon" aria-hidden="true"><use href="#i-board"/></svg></span>
+            </div>
+            <h2>Coger un ticket</h2>
+            <p class="p-tab">Pestaña · Tablero</p>
+            <p>Elige una tarea libre, asígnatela y ponla en <strong>En curso</strong>.</p>
+            <p class="p-why"><b>¿Para qué sirve?</b> Para que nadie duplique trabajo y todos sepan en qué estás.</p>
+        </article>
+
+        <article class="poster-step tone-blue">
+            <div class="p-num">
+                <b>3</b>
+                <span class="icon-box sm" style="background:var(--blue-wash);color:var(--blue);"><svg class="icon" aria-hidden="true"><use href="#i-branch"/></svg></span>
+            </div>
+            <h2>Guardar avance</h2>
+            <p class="p-tab">Pestaña · Commits y PRs</p>
+            <p>Crea tu rama, elige el ticket y guarda un <strong>commit</strong> con un mensaje claro.</p>
+            <p class="p-why"><b>¿Para qué sirve?</b> Para trabajar en tu copia sin tocar la versión principal.</p>
+        </article>
+
+        <article class="poster-step tone-plum">
+            <div class="p-num">
+                <b>4</b>
+                <span class="icon-box sm" style="background:var(--plum-wash);color:var(--plum);"><svg class="icon" aria-hidden="true"><use href="#i-pr"/></svg></span>
+            </div>
+            <h2>Pedir revisión</h2>
+            <p class="p-tab">Pestaña · Commits y PRs</p>
+            <p>Abre una <strong>Pull Request</strong> y explica en pocas líneas qué cambiaste.</p>
+            <p class="p-why"><b>¿Para qué sirve?</b> Para que otra persona lo mire antes de integrarlo al proyecto.</p>
+        </article>
+
+        <article class="poster-step tone-rust">
+            <div class="p-num">
+                <b>5</b>
+                <span class="icon-box sm" style="background:var(--rust-wash);color:var(--rust);"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg></span>
+            </div>
+            <h2>Cerrar el día</h2>
+            <p class="p-tab">Pestaña · Cierre de jornada</p>
+            <p>Repasa la lista de comprobación y pulsa <strong>Cerrar jornada</strong>.</p>
+            <p class="p-why"><b>¿Para qué sirve?</b> Para dejar constancia de lo hecho y saber qué falta para mañana.</p>
+        </article>
+    </div>
+
+    <div class="poster-bottom">
+        <div class="poster-box">
+            <h3>Reglas de oro</h3>
+            <div class="poster-rule">
+                <svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>
+                <span><strong>Habla antes de atascarte:</strong> pregunta en el Chat o a tu docente.</span>
+            </div>
+            <div class="poster-rule">
+                <svg class="icon" aria-hidden="true"><use href="#i-target"/></svg>
+                <span><strong>Un ticket a la vez:</strong> termina o bloquea antes de coger otro.</span>
+            </div>
+            <div class="poster-rule">
+                <svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg>
+                <span><strong>Si te bloqueas, dilo:</strong> márcalo en el standup y en el tablero.</span>
+            </div>
+            <div class="poster-rule">
+                <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+                <span><strong>Todo se revisa:</strong> nadie integra su trabajo sin que otra persona lo mire.</span>
+            </div>
+            <div class="poster-rule">
+                <svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>
+                <span><strong>Cierra la jornada:</strong> deja constancia de lo hecho y de lo que falta.</span>
+            </div>
+        </div>
+
+        <div class="poster-box">
+            <h3>¿Perdido? Tres salidas</h3>
+            <div class="poster-rule">
+                <svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg>
+                <span><strong>1.</strong> Mira <strong>Resumen</strong>: te dice el paso actual y el siguiente.</span>
+            </div>
+            <div class="poster-rule">
+                <svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>
+                <span><strong>2.</strong> Pulsa <strong>Guía</strong> (arriba): 9 pasos que te llevan de la mano.</span>
+            </div>
+            <div class="poster-rule">
+                <svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>
+                <span><strong>3.</strong> Entra en <strong>Práctica</strong>: 200 casos con corrección al momento.</span>
+            </div>
+            <div class="poster-rule">
+                <svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>
+                <span><strong>4.</strong> Pregunta en el <strong>Chat</strong> o a tu docente: atascarse es normal.</span>
+            </div>
+        </div>
+
+        <div class="poster-box">
+            <h3>Tus pestañas</h3>
+            <div class="pill-row">
+                <span class="pill outline">Resumen</span>
+                <span class="pill outline">Tablero</span>
+                <span class="pill outline">Standup diario</span>
+                <span class="pill outline">Commits y PRs</span>
+                <span class="pill outline">Chat del equipo</span>
+                <span class="pill outline">Equipo y modo</span>
+                <span class="pill outline">Videollamada</span>
+                <span class="pill outline">Cierre de jornada</span>
+            </div>
+            <p class="tiny" style="margin-top:2.2mm;">Empieza en <strong>modo guiado</strong>: la app te marca el siguiente paso. Cuando ya domines la ruta, prueba el <strong>modo libre</strong>.</p>
+        </div>
+    </div>
+
+    <footer class="sheet-foot">
+        <span>Póster «El día de un equipo» · Imprímelo en A4 horizontal o A3 para la pared del aula. Manuales completos en <code>manuales/</code>.</span>
+        <span class="folio">Simulador de Equipo Fullstack</span>
+    </footer>
+</section>
+
+</body>
+</html>

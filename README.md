@@ -81,6 +81,16 @@ Los pasos detallados, la lista de comprobación de producción y las reglas equi
 
 El manual de uso en lenguaje sencillo está en [`MANUAL_DE_USO.md`](MANUAL_DE_USO.md): explica el problema que resuelve el simulador, para qué sirve, cómo ayuda al alumnado, al profesorado y a personas visitantes o responsables del centro, el recorrido guiado paso a paso, los roles, un glosario y preguntas frecuentes.
 
+Para empezar sin leer nada largo hay **manuales visuales** en la carpeta `manuales/`, pensados para alumnado, profesorado y superadministración. Son guías HTML de una página por hoja A4 con PDF listo para imprimir y un póster de la jornada:
+
+- [`manuales/index.html`](manuales/index.html) — índice visual con acceso a todo.
+- [`manuales/guia-alumno.html`](manuales/guia-alumno.html) y `guia-alumno.pdf` — qué es la web, cómo entrar y el día en 5 pasos.
+- [`manuales/guia-docente.html`](manuales/guia-docente.html) y `guia-docente.pdf` — cómo acompañar sin resolver, modos y señales del aula.
+- [`manuales/guia-administracion.html`](manuales/guia-administracion.html) y `guia-administracion.pdf` — MFA, altas, accesos, sprints, copias y restauración.
+- [`manuales/poster-jornada.html`](manuales/poster-jornada.html) y `poster-jornada.pdf` — póster A4 horizontal o A3 para la pared del aula.
+
+Los manuales son documentación interna: no hace falta subirlos al hosting (`.htaccess` bloquea `manuales/` por web, igual que el resto de documentación).
+
 ## Qué incluye
 
 - **Portada editorial** (`app/public/inicio.html`) servida por el `index.php` raíz con CSP por `nonce`, `<base>` dinámico y demostración local-first del motor guiado/libre y de la cola de commits. Totalmente traducida y con selector de idioma.
@@ -189,6 +199,7 @@ Los detalles del reinicio (modalidades A y B), la configuración de copias y la 
 ├── tests/e2e/                    # E2E de API, navegador, reset, restauración, MFA, alta, copias, WebRTC, rate limit, i18n, admin, instalación y axe-core
 ├── package.json                  # Scripts npm y axe-core (solo desarrollo)
 ├── .github/workflows/ci.yml      # CI: lint, validadores, Docker y E2E
+├── manuales/                     # Guías visuales HTML/CSS, PDF imprimibles y póster A4/A3 (bloqueado por .htaccess)
 ├── MANUAL_DE_USO.md              # Manual en lenguaje sencillo para personas no programadoras
 ├── DESPLIEGUE.md                 # Docker, hosting y checklist de producción
 ├── SEGURIDAD_Y_ACCESIBILIDAD.md  # Controles OWASP y WCAG 2.2 AA

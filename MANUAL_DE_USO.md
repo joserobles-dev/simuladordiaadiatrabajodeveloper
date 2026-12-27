@@ -2,6 +2,8 @@
 
 Guía pensada para personas que no programan: alumnado, profesorado y personas visitantes o responsables del centro que quieran entender qué es esta herramienta, para qué sirve y cómo se usa.
 
+> **¿Prefieres empezar por algo visual?** En [`manuales/index.html`](manuales/index.html) tienes tres guías gráficas (alumnado, docente y administración) y un póster de la jornada, también en PDF listo para imprimir.
+
 ## 1. ¿Qué problema resuelve?
 
 Cuando se aprende a desarrollar software en equipo, no basta con escribir código. También hay que aprender a organizarse: contar qué se hizo ayer, acordar qué se hará hoy, repartir tareas, avisar de bloqueos, trabajar en una rama propia, guardar cambios, revisar el trabajo de otras personas y cerrar la jornada.
