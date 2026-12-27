@@ -184,7 +184,7 @@ Los detalles del reinicio (modalidades A y B), la configuración de copias y la 
 │       ├── setup.php             # Asistente web de primera instalación (gateado por token)
 │       ├── index.php             # Panel protegido
 │       ├── api.php               # API JSON
-│       └── assets/               # css/app.css, css/auth.css, favicon.svg, js/i18n.js, js/api.js, js/app.js, js/account.js, js/training-cases.js, js/login.js, js/lang-switch.js
+│       └── assets/               # css/app.css, css/auth.css, favicon.svg, js/i18n.js, js/api.js, js/app.js, js/account.js, js/training-cases.js, js/login.js
 ├── tools/                        # check.mjs (lint PHP/JS), validadores i18n/literales/IDs, backup.php (CLI de copias) y make-install-sql.php (SQL para phpMyAdmin)
 ├── tests/e2e/                    # E2E de API, navegador, reset, restauración, MFA, alta, copias, WebRTC, rate limit, i18n, admin, instalación y axe-core
 ├── package.json                  # Scripts npm y axe-core (solo desarrollo)
